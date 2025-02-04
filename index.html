@@ -18,7 +18,7 @@
         <h2>Конвертер одиниць потужності (dBm ↔ Вт, мВт, мкВт)</h2>
         <div class="converter">
             <div class="input-group">
-                <input type="number" id="input-value" placeholder="Введіть значення" inputmode="decimal">
+                <input type="number" id="input-value" placeholder="Введіть значення" inputmode="decimal" step="any">
                 <div class="input-controls">
                     <button class="control-btn" id="increase-btn">+</button>
                     <button class="control-btn" id="decrease-btn">-</button>
@@ -36,7 +36,7 @@
         <h2>Конвертер похибки (дБ → %)</h2>
         <div class="converter error-converter">
             <div class="input-group">
-                <input type="number" id="error-db-input" placeholder="Похибка в дБ" inputmode="decimal">
+                <input type="number" id="error-db-input" placeholder="Похибка в дБ" inputmode="decimal" step="any">
                 <div class="input-controls">
                     <button class="control-btn" id="error-increase-btn">+</button>
                     <button class="control-btn" id="error-decrease-btn">-</button>
@@ -45,7 +45,6 @@
             <button id="error-convert-btn">Конвертувати похибку</button>
         </div>
         <div id="error-results" class="results"></div>
-        <div class="version">v. 0.1</div>
     </div>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/9.4.4/math.js"></script>
     <script src="script.js"></script>

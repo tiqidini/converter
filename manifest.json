@@ -1,6 +1,7 @@
 {
     "name": "Конвертер потужності",
     "short_name": "Конвертер",
+    "version": "0.2",
     "start_url": "/converter/index.html",
     "id": "/converter/",
     "scope": "/converter/",
