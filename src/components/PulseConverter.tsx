@@ -7,8 +7,11 @@ import {
   formatSignedDb,
   formatMetricWithPrefix,
 } from '../utils/metrology';
+import { parseLocaleNumber } from '../utils/inputHelpers';
 import { JournalEntry } from '../types/history';
 import { CopyableMetric } from './CopyableMetric';
+import { MetrologyNumberField } from './MetrologyNumberField';
+import { ParamHelp } from './ParamHelp';
 import { PulsePowerGapDiagram } from './MetrologyDiagrams';
 
 interface PulseConverterProps {
@@ -38,12 +41,12 @@ export const PulseConverter: React.FC<PulseConverterProps> = ({ onSaveEntry }) =
   const [justSaved, setJustSaved] = useState(false);
 
   const pulseResult = useMemo(() => {
-    const peakV = parseFloat(voltStr.replace(',', '.')) * VOLT_TO_V[voltUnit];
-    const widthUs = parseFloat(widthStr.replace(',', '.')) * TIME_TO_US[widthUnit];
-    const periodUs = parseFloat(periodStr.replace(',', '.')) * TIME_TO_US[periodUnit];
-    const z0 = parseFloat(impedanceStr.replace(',', '.'));
-    const riseNs = parseFloat(riseTimeStr.replace(',', '.'));
-    const scopeNs = parseFloat(scopeRiseStr.replace(',', '.')) || 0;
+    const peakV = parseLocaleNumber(voltStr) * VOLT_TO_V[voltUnit];
+    const widthUs = parseLocaleNumber(widthStr) * TIME_TO_US[widthUnit];
+    const periodUs = parseLocaleNumber(periodStr) * TIME_TO_US[periodUnit];
+    const z0 = parseLocaleNumber(impedanceStr);
+    const riseNs = parseLocaleNumber(riseTimeStr);
+    const scopeNs = parseLocaleNumber(scopeRiseStr) || 0;
 
     return calculatePulseMetrics({
       peakVoltageV: peakV,
@@ -240,11 +243,14 @@ export const PulseConverter: React.FC<PulseConverterProps> = ({ onSaveEntry }) =
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left Control Column */}
-        <div className="lg:col-span-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-5">
-          <div>
-            <span className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-2">
-              Тип импульсного сигнала
-            </span>
+        <div className="lg:col-span-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 space-y-5">
+          <div className="space-y-2">
+            <ParamHelp
+              label="Тип импульсного сигнала"
+              helpKey="pulse_type"
+              compact
+              labelClassName="text-xs font-medium text-slate-500 dark:text-slate-400"
+            />
             <div className="flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-800">
               <button
                 type="button"
@@ -271,101 +277,96 @@ export const PulseConverter: React.FC<PulseConverterProps> = ({ onSaveEntry }) =
             </div>
           </div>
 
-          <div>
-            <label htmlFor="pulse-amp" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-              Амплитуда импульса U_пик
-            </label>
-            <div className="flex gap-2">
-              <input
-                id="pulse-amp"
-                type="number"
-                step="any"
-                min="0"
-                value={voltStr}
-                onChange={(e) => setVoltStr(e.target.value)}
-                className="w-full px-3.5 py-2.5 text-lg font-mono tabular-nums rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-50 focus:outline-none focus:border-blue-600"
-              />
+          <MetrologyNumberField
+            id="pulse-amp"
+            label="Амплитуда импульса U_пик"
+            value={voltStr}
+            onChange={setVoltStr}
+            step={1}
+            min={0.001}
+            size="lg"
+            helpKey="pulse_amp"
+            slider={{ min: 0.5, max: 100, step: 0.5, minLabel: '0,5', maxLabel: '100' }}
+            suffixSlot={
               <select
                 aria-label="Единица амплитуды напряжения"
                 value={voltUnit}
                 onChange={(e) => setVoltUnit(e.target.value as VoltUnit)}
-                className="px-3 py-2.5 text-sm font-mono rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+                className="px-2.5 py-2 text-sm font-mono rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 shrink-0"
               >
                 <option value="mv">мВ</option>
                 <option value="v">В</option>
                 <option value="kv">кВ</option>
               </select>
-            </div>
-          </div>
+            }
+          />
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label htmlFor="pulse-width" className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">
-                Длительность τ
-              </label>
-              <div className="flex gap-1.5">
-                <input
-                  id="pulse-width"
-                  type="number"
-                  step="any"
-                  min="0"
-                  value={widthStr}
-                  onChange={(e) => setWidthStr(e.target.value)}
-                  className="w-full px-2.5 py-2 text-sm font-mono tabular-nums rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100"
-                />
+          <div className="space-y-4">
+            <MetrologyNumberField
+              id="pulse-width"
+              label="Длительность импульса τ"
+              value={widthStr}
+              onChange={setWidthStr}
+              step={0.5}
+              min={0.001}
+              size="sm"
+              helpKey="pulse_width"
+              suffixSlot={
                 <select
                   aria-label="Единица длительности импульса"
                   value={widthUnit}
                   onChange={(e) => setWidthUnit(e.target.value as TimeUnit)}
-                  className="px-2 py-2 text-xs font-mono rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+                  className="px-2 py-1.5 text-xs font-mono rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 shrink-0"
                 >
                   <option value="ns">нс</option>
                   <option value="us">мкс</option>
                   <option value="ms">мс</option>
                 </select>
-              </div>
-            </div>
+              }
+            />
 
-            <div>
-              <label htmlFor="pulse-period" className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">
-                Период повторения T
-              </label>
-              <div className="flex gap-1.5">
-                <input
-                  id="pulse-period"
-                  type="number"
-                  step="any"
-                  min="0"
-                  value={periodStr}
-                  onChange={(e) => setPeriodStr(e.target.value)}
-                  className="w-full px-2.5 py-2 text-sm font-mono tabular-nums rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100"
-                />
+            <MetrologyNumberField
+              id="pulse-period"
+              label="Период повторения T"
+              value={periodStr}
+              onChange={setPeriodStr}
+              step={1}
+              min={0.001}
+              size="sm"
+              helpKey="pulse_period"
+              suffixSlot={
                 <select
                   aria-label="Единица периода повторения"
                   value={periodUnit}
                   onChange={(e) => setPeriodUnit(e.target.value as TimeUnit)}
-                  className="px-2 py-2 text-xs font-mono rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+                  className="px-2 py-1.5 text-xs font-mono rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 shrink-0"
                 >
                   <option value="ns">нс</option>
                   <option value="us">мкс</option>
                   <option value="ms">мс</option>
                 </select>
-              </div>
-            </div>
+              }
+            />
           </div>
 
-          <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <label htmlFor="pulse-z0" className="text-xs font-medium text-slate-600 dark:text-slate-400">
-                Нагрузка Z₀ (Ом)
-              </label>
-              <div className="flex gap-1">
+          <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <ParamHelp
+                htmlFor="pulse-z0"
+                label="Нагрузка Z₀ (Ом)"
+                helpKey="impedance_z0"
+                compact
+                labelClassName="text-xs font-medium text-slate-600 dark:text-slate-400"
+              />
+            </div>
+            <div className="flex items-center gap-1.5">
+              <div className="flex gap-1 shrink-0">
                 {['50', '75', '1000000'].map((z) => (
                   <button
                     key={z}
                     type="button"
                     onClick={() => setImpedanceStr(z)}
-                    className={`px-2 py-1 text-[11px] font-mono rounded border cursor-pointer ${
+                    className={`px-2 py-1.5 text-[11px] font-mono rounded-md border cursor-pointer ${
                       impedanceStr === z
                         ? 'border-blue-600 dark:border-sky-400 text-blue-700 dark:text-sky-400 bg-blue-50/50 dark:bg-sky-950/50'
                         : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400'
@@ -375,47 +376,40 @@ export const PulseConverter: React.FC<PulseConverterProps> = ({ onSaveEntry }) =
                   </button>
                 ))}
               </div>
+              <input
+                id="pulse-z0"
+                type="text"
+                inputMode="decimal"
+                value={impedanceStr}
+                onChange={(e) => setImpedanceStr(e.target.value)}
+                onFocus={(e) => e.currentTarget.select()}
+                className="w-full min-w-0 px-2.5 py-1.5 text-sm font-mono tabular-nums text-center rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+              />
             </div>
-            <input
-              id="pulse-z0"
-              type="number"
-              step="any"
-              min="1"
-              value={impedanceStr}
-              onChange={(e) => setImpedanceStr(e.target.value)}
-              className="w-full px-3 py-2 text-sm font-mono tabular-nums rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100"
-            />
           </div>
 
-          <div className="grid grid-cols-2 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
-            <div>
-              <label htmlFor="pulse-tr" className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">
-                Фронт t_r (10–90%, нс)
-              </label>
-              <input
-                id="pulse-tr"
-                type="number"
-                step="any"
-                min="0"
-                value={riseTimeStr}
-                onChange={(e) => setRiseTimeStr(e.target.value)}
-                className="w-full px-3 py-2 text-sm font-mono tabular-nums rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100"
-              />
-            </div>
-            <div>
-              <label htmlFor="scope-tr" className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">
-                Фронт осцилл. t_осц (нс)
-              </label>
-              <input
-                id="scope-tr"
-                type="number"
-                step="any"
-                min="0"
-                value={scopeRiseStr}
-                onChange={(e) => setScopeRiseStr(e.target.value)}
-                className="w-full px-3 py-2 text-sm font-mono tabular-nums rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100"
-              />
-            </div>
+          <div className="space-y-4 pt-3 border-t border-slate-100 dark:border-slate-800">
+            <MetrologyNumberField
+              id="pulse-tr"
+              label="Фронт t_r (10–90%)"
+              unitLabel="нс"
+              value={riseTimeStr}
+              onChange={setRiseTimeStr}
+              step={0.5}
+              min={0.01}
+              size="sm"
+              helpKey="rise_time_bw"
+            />
+            <MetrologyNumberField
+              id="scope-tr"
+              label="Фронт осциллографа t_осц"
+              unitLabel="нс"
+              value={scopeRiseStr}
+              onChange={setScopeRiseStr}
+              step={0.1}
+              min={0}
+              size="sm"
+            />
           </div>
 
           <button
@@ -439,7 +433,7 @@ export const PulseConverter: React.FC<PulseConverterProps> = ({ onSaveEntry }) =
         </div>
 
         {/* Right Main Stage */}
-        <div className="lg:col-span-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-6">
+        <div className="lg:col-span-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 space-y-6">
           {!pulseResult ? (
             <div role="alert" className="py-16 text-center text-sm text-slate-500 dark:text-slate-400">
               Проверьте входные параметры: длительность импульса τ не может превышать период
@@ -682,11 +676,13 @@ export const PulseConverter: React.FC<PulseConverterProps> = ({ onSaveEntry }) =
                     label="Частота следования (PRF)"
                     value={formatMetricWithPrefix(pulseResult.prfHz, 'Гц').formatted}
                     unit={formatMetricWithPrefix(pulseResult.prfHz, 'Гц').unit}
+                    helpKey="pulse_period"
                   />
                   <CopyableMetric
                     label="Напряжение СКЗ (RMS)"
                     value={formatMetricWithPrefix(pulseResult.rmsVoltageV, 'В').formatted}
                     unit={formatMetricWithPrefix(pulseResult.rmsVoltageV, 'В').unit}
+                    helpKey="v_rms"
                   />
                   <CopyableMetric
                     label={signalType === 'video' ? 'Среднее напряжение (DC)' : 'Средняя огибающая'}
@@ -697,6 +693,7 @@ export const PulseConverter: React.FC<PulseConverterProps> = ({ onSaveEntry }) =
                     label="Энергия импульса"
                     value={formatMetricWithPrefix(pulseResult.pulseEnergyJ, 'Дж').formatted}
                     unit={formatMetricWithPrefix(pulseResult.pulseEnergyJ, 'Дж').unit}
+                    helpKey="pulse_energy"
                   />
                 </div>
 
@@ -705,18 +702,21 @@ export const PulseConverter: React.FC<PulseConverterProps> = ({ onSaveEntry }) =
                     label="Пиковая мощность (дБм)"
                     value={formatSignedDb(pulseResult.peakPowerDbm, 2)}
                     unit="дБм"
+                    helpKey="dbm"
                   />
                   <CopyableMetric
                     label="Средняя мощность (дБм)"
                     value={formatSignedDb(pulseResult.avgPowerDbm, 2)}
                     unit="дБм"
                     subtext={`Поправка 10·lg(D) = ${formatSignedDb(pulseResult.dutyCycleDb, 2)} дБ`}
+                    helpKey="duty_cycle"
                   />
                   <CopyableMetric
                     label="Полоса фронта (−3 дБ)"
                     value={formatMetricWithPrefix(pulseResult.signalBandwidthMhz * 1e6, 'Гц').formatted}
                     unit={formatMetricWithPrefix(pulseResult.signalBandwidthMhz * 1e6, 'Гц').unit}
                     subtext={`Рек. осциллограф ≥ ${formatMetricWithPrefix(pulseResult.recommendedScopeBwMhz * 1e6, 'Гц').formatted} ${formatMetricWithPrefix(pulseResult.recommendedScopeBwMhz * 1e6, 'Гц').unit}`}
+                    helpKey="rise_time_bw"
                   />
                   <CopyableMetric
                     label="Истинный фронт сигнала"
@@ -731,6 +731,7 @@ export const PulseConverter: React.FC<PulseConverterProps> = ({ onSaveEntry }) =
                         ? 'Укажите t_осц < t_r для коррекции'
                         : '√(t_изм² − t_осц²)'
                     }
+                    helpKey="rise_time_bw"
                   />
                 </div>
               </div>

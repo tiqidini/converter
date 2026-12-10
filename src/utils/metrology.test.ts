@@ -16,6 +16,11 @@ import {
   sampleStandingWaveEnvelope,
   classifyEmcFieldLevel,
 } from './visualizations';
+import {
+  parseLocaleNumber,
+  stepNumericString,
+  toggleNumericSign,
+} from './inputHelpers';
 
 function assertApprox(actual: number, expected: number, tolerance = 1e-3) {
   assert.ok(
@@ -187,4 +192,30 @@ test('EMC field classifier distinguishes CISPR B and high immunity levels', () =
   assert.equal(classifyEmcFieldLevel(35).tone, 'emerald');
   assert.equal(classifyEmcFieldLevel(135).tone, 'rose');
 });
+
+test('parseLocaleNumber handles commas, dots, spaces, and invalid tokens', () => {
+  assertApprox(parseLocaleNumber(' -12,35 '), -12.35, 1e-9);
+  assertApprox(parseLocaleNumber('1 250,5'), 1250.5, 1e-9);
+  assertApprox(parseLocaleNumber('3.1415'), 3.1415, 1e-9);
+  assert.ok(Number.isNaN(parseLocaleNumber('')));
+  assert.ok(Number.isNaN(parseLocaleNumber('-')));
+  assert.ok(Number.isNaN(parseLocaleNumber('abc')));
+});
+
+test('stepNumericString steps cleanly without floating-point drift and respects bounds', () => {
+  assert.equal(stepNumericString('0.1', 0.2), '0.3');
+  assert.equal(stepNumericString('1,5', -0.05, { min: 1 }), '1.45');
+  assert.equal(stepNumericString('1.02', -0.05, { min: 1 }), '1');
+  assert.equal(stepNumericString('0.98', 0.05, { max: 0.999 }), '0.999');
+  assert.equal(stepNumericString('-0.1', 0.1), '0');
+});
+
+test('toggleNumericSign flips sign cleanly on mobile inputs', () => {
+  assert.equal(toggleNumericSign('10'), '-10');
+  assert.equal(toggleNumericSign('-10'), '10');
+  assert.equal(toggleNumericSign('0'), '-');
+  assert.equal(toggleNumericSign(''), '-');
+  assert.equal(toggleNumericSign('-'), '');
+});
+
 

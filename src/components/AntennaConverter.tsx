@@ -9,8 +9,10 @@ import {
   formatSignedDb,
   formatMetricWithPrefix,
 } from '../utils/metrology';
+import { parseLocaleNumber } from '../utils/inputHelpers';
 import { JournalEntry } from '../types/history';
 import { CopyableMetric } from './CopyableMetric';
+import { MetrologyNumberField } from './MetrologyNumberField';
 import {
   EmcFieldStrengthDiagram,
   VswrPowerAndWaveDiagram,
@@ -48,6 +50,47 @@ const QUALITY_TEXT: Record<
   },
 };
 
+function getVswrInputConfig(mode: VswrInputMode) {
+  if (mode === 'vswr') {
+    return {
+      label: 'Значение КСВН (VSWR)',
+      helpKey: 'vswr',
+      step: 0.05,
+      min: 1,
+      max: undefined,
+      slider: { min: 1, max: 5, step: 0.05, minLabel: '1,00', maxLabel: '5,00' },
+    };
+  }
+  if (mode === 'rl') {
+    return {
+      label: 'Обратные потери RL (дБ)',
+      helpKey: 'return_loss',
+      step: 0.5,
+      min: 0,
+      max: undefined,
+      slider: { min: 0, max: 40, step: 0.5, minLabel: '0 дБ', maxLabel: '40 дБ' },
+    };
+  }
+  if (mode === 'gamma') {
+    return {
+      label: 'Коэффициент отражения |Γ|',
+      helpKey: 'gamma',
+      step: 0.01,
+      min: 0,
+      max: 0.999,
+      slider: { min: 0, max: 0.95, step: 0.01, minLabel: '0,00', maxLabel: '0,95' },
+    };
+  }
+  return {
+    label: 'Отражённая мощность (%)',
+    helpKey: 'vswr',
+    step: 0.5,
+    min: 0,
+    max: 99.9,
+    slider: { min: 0, max: 80, step: 0.5, minLabel: '0%', maxLabel: '80%' },
+  };
+}
+
 export const AntennaConverter: React.FC<AntennaConverterProps> = ({ onSaveEntry }) => {
   const [subTab, setSubTab] = useState<AntennaSubTab>('vswr');
   const [justSaved, setJustSaved] = useState(false);
@@ -76,26 +119,28 @@ export const AntennaConverter: React.FC<AntennaConverterProps> = ({ onSaveEntry 
   const [rxDbuvStr, setRxDbuvStr] = useState<string>('65');
   const [afZ0, setAfZ0] = useState<number>(50);
 
+  const vswrCfg = getVswrInputConfig(vswrMode);
+
   const vswrResult = useMemo(() => {
-    const val = parseFloat(vswrValStr.replace(',', '.'));
-    const src = parseFloat(sourceVswrStr.replace(',', '.'));
+    const val = parseLocaleNumber(vswrValStr);
+    const src = parseLocaleNumber(sourceVswrStr);
     return calculateVswrMetrics(val, vswrMode, Number.isFinite(src) ? src : undefined);
   }, [vswrValStr, vswrMode, sourceVswrStr]);
 
   const linkResult = useMemo(() => {
-    const fRaw = parseFloat(freqStr.replace(',', '.'));
-    const dRaw = parseFloat(distStr.replace(',', '.'));
+    const fRaw = parseLocaleNumber(freqStr);
+    const dRaw = parseLocaleNumber(distStr);
     const freqMhz = freqUnit === 'ghz' ? fRaw * 1000 : fRaw;
     const distanceKm = distUnit === 'm' ? dRaw / 1000 : dRaw;
     return calculateRfLink({
       freqMhz,
       distanceKm,
-      txPowerDbm: parseFloat(txPowerStr.replace(',', '.')),
-      txCableLossDb: parseFloat(txLossStr.replace(',', '.')),
-      txGainDbi: parseFloat(txGainStr.replace(',', '.')),
-      rxGainDbi: parseFloat(rxGainStr.replace(',', '.')),
-      rxCableLossDb: parseFloat(rxLossStr.replace(',', '.')),
-      apertureMeters: parseFloat(apertureStr.replace(',', '.')),
+      txPowerDbm: parseLocaleNumber(txPowerStr),
+      txCableLossDb: parseLocaleNumber(txLossStr),
+      txGainDbi: parseLocaleNumber(txGainStr),
+      rxGainDbi: parseLocaleNumber(rxGainStr),
+      rxCableLossDb: parseLocaleNumber(rxLossStr),
+      apertureMeters: parseLocaleNumber(apertureStr),
     });
   }, [
     freqStr,
@@ -112,10 +157,10 @@ export const AntennaConverter: React.FC<AntennaConverterProps> = ({ onSaveEntry 
 
   const fieldResult = useMemo(() => {
     return calculateAntennaField(
-      parseFloat(afFreqStr.replace(',', '.')),
-      parseFloat(afValueStr.replace(',', '.')),
+      parseLocaleNumber(afFreqStr),
+      parseLocaleNumber(afValueStr),
       afMode,
-      parseFloat(rxDbuvStr.replace(',', '.')),
+      parseLocaleNumber(rxDbuvStr),
       afZ0
     );
   }, [afFreqStr, afValueStr, afMode, rxDbuvStr, afZ0]);
@@ -185,11 +230,11 @@ export const AntennaConverter: React.FC<AntennaConverterProps> = ({ onSaveEntry 
   // Link budget waterfall points
   const waterfallSteps = useMemo(() => {
     if (!linkResult) return [];
-    const pTx = parseFloat(txPowerStr.replace(',', '.')) || 0;
-    const lTx = parseFloat(txLossStr.replace(',', '.')) || 0;
-    const gTx = parseFloat(txGainStr.replace(',', '.')) || 0;
-    const gRx = parseFloat(rxGainStr.replace(',', '.')) || 0;
-    const lRx = parseFloat(rxLossStr.replace(',', '.')) || 0;
+    const pTx = parseLocaleNumber(txPowerStr) || 0;
+    const lTx = parseLocaleNumber(txLossStr) || 0;
+    const gTx = parseLocaleNumber(txGainStr) || 0;
+    const gRx = parseLocaleNumber(rxGainStr) || 0;
+    const lRx = parseLocaleNumber(rxLossStr) || 0;
 
     const s1 = pTx;
     const s2 = s1 - lTx;
@@ -254,11 +299,11 @@ export const AntennaConverter: React.FC<AntennaConverterProps> = ({ onSaveEntry 
       {/* SUB-TAB 1: VSWR & MISMATCH */}
       {subTab === 'vswr' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <div className="lg:col-span-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-5">
-            <div>
+          <div className="lg:col-span-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 space-y-5">
+            <div className="space-y-2">
               <label
                 htmlFor="vswr-mode"
-                className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2"
+                className="block text-sm font-medium text-slate-700 dark:text-slate-300"
               >
                 Входной параметр согласования
               </label>
@@ -289,23 +334,21 @@ export const AntennaConverter: React.FC<AntennaConverterProps> = ({ onSaveEntry 
               </select>
             </div>
 
-            <div>
-              <label
-                htmlFor="vswr-input"
-                className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2"
-              >
-                Значение параметра
-              </label>
-              <input
+            <div className="space-y-2.5">
+              <MetrologyNumberField
                 id="vswr-input"
-                type="number"
-                step="any"
+                label={vswrCfg.label}
                 value={vswrValStr}
-                onChange={(e) => setVswrValStr(e.target.value)}
-                className="w-full px-4 py-3 text-xl font-mono tabular-nums font-medium rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-50 focus:outline-none focus:border-blue-600 dark:focus:border-sky-400"
+                onChange={setVswrValStr}
+                step={vswrCfg.step}
+                min={vswrCfg.min}
+                max={vswrCfg.max}
+                slider={vswrCfg.slider}
+                helpKey={vswrCfg.helpKey}
+                size="lg"
               />
               {vswrMode === 'vswr' && (
-                <div className="flex flex-wrap gap-1.5 mt-3">
+                <div className="flex flex-wrap gap-1.5">
                   {['1.05', '1.20', '1.50', '2.00', '3.00'].map((p) => (
                     <button
                       key={p}
@@ -321,23 +364,15 @@ export const AntennaConverter: React.FC<AntennaConverterProps> = ({ onSaveEntry 
             </div>
 
             <div className="pt-4 border-t border-slate-200 dark:border-slate-800">
-              <label
-                htmlFor="source-vswr-input"
-                className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1"
-              >
-                КСВН источника (генератора)
-              </label>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mb-2">
-                Используется для расчёта пределов погрешности рассогласования (M-погрешность).
-              </p>
-              <input
+              <MetrologyNumberField
                 id="source-vswr-input"
-                type="number"
-                step="0.05"
-                min="1"
+                label="КСВН источника (генератора)"
                 value={sourceVswrStr}
-                onChange={(e) => setSourceVswrStr(e.target.value)}
-                className="w-full px-3.5 py-2 text-base font-mono tabular-nums rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-blue-600 dark:focus:border-sky-400"
+                onChange={setSourceVswrStr}
+                step={0.05}
+                min={1}
+                slider={{ min: 1, max: 3, step: 0.05, minLabel: '1,00', maxLabel: '3,00' }}
+                helpKey="source_vswr"
               />
             </div>
 
@@ -361,7 +396,7 @@ export const AntennaConverter: React.FC<AntennaConverterProps> = ({ onSaveEntry 
             </button>
           </div>
 
-          <div className="lg:col-span-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-6">
+          <div className="lg:col-span-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 space-y-6">
             {!vswrResult ? (
               <div role="alert" className="py-16 text-center text-sm text-slate-500 dark:text-slate-400">
                 Введите корректное значение в допустимой области: КСВН ≥ 1, RL ≥ 0 дБ, 0 ≤ |Γ| &lt; 1,
@@ -510,16 +545,19 @@ export const AntennaConverter: React.FC<AntennaConverterProps> = ({ onSaveEntry 
                       label="Обратные потери (RL)"
                       value={formatMetrologyNumber(vswrResult.returnLossDb, 2)}
                       unit="дБ"
+                      helpKey="return_loss"
                     />
                     <CopyableMetric
                       label="Коэффициент отражения |Γ|"
                       value={formatMetrologyNumber(vswrResult.gamma, 4)}
                       unit=""
+                      helpKey="gamma"
                     />
                     <CopyableMetric
                       label="Потери рассогласования (ML)"
                       value={formatMetrologyNumber(vswrResult.mismatchLossDb, 3)}
                       unit="дБ"
+                      helpKey="mismatch_loss"
                     />
                   </div>
                   <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
@@ -542,6 +580,7 @@ export const AntennaConverter: React.FC<AntennaConverterProps> = ({ onSaveEntry 
                           : '—'
                       }
                       unit="дБ"
+                      helpKey="source_vswr"
                     />
                   </div>
                 </div>
@@ -554,145 +593,122 @@ export const AntennaConverter: React.FC<AntennaConverterProps> = ({ onSaveEntry 
       {/* SUB-TAB 2: FRIIS RF LINK & EIRP */}
       {subTab === 'link' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <div className="lg:col-span-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-4">
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label
-                  htmlFor="link-freq"
-                  className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5"
+          <div className="lg:col-span-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 space-y-4">
+            <MetrologyNumberField
+              id="link-freq"
+              label="Частота сигнала"
+              value={freqStr}
+              onChange={setFreqStr}
+              step={freqUnit === 'ghz' ? 0.1 : 50}
+              min={0.01}
+              size="sm"
+              suffixSlot={
+                <select
+                  aria-label="Единица частоты"
+                  value={freqUnit}
+                  onChange={(e) => setFreqUnit(e.target.value as 'mhz' | 'ghz')}
+                  className="px-2 py-1.5 text-xs font-mono rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 shrink-0"
                 >
-                  Частота сигнала
-                </label>
-                <div className="flex gap-1.5">
-                  <input
-                    id="link-freq"
-                    type="number"
-                    step="any"
-                    value={freqStr}
-                    onChange={(e) => setFreqStr(e.target.value)}
-                    className="w-full px-2.5 py-2 text-sm font-mono tabular-nums rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-blue-600"
-                  />
-                  <select
-                    aria-label="Единица частоты"
-                    value={freqUnit}
-                    onChange={(e) => setFreqUnit(e.target.value as 'mhz' | 'ghz')}
-                    className="px-2 py-2 text-xs font-mono rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100"
-                  >
-                    <option value="mhz">МГц</option>
-                    <option value="ghz">ГГц</option>
-                  </select>
-                </div>
-              </div>
+                  <option value="mhz">МГц</option>
+                  <option value="ghz">ГГц</option>
+                </select>
+              }
+            />
 
-              <div>
-                <label
-                  htmlFor="link-dist"
-                  className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5"
+            <MetrologyNumberField
+              id="link-dist"
+              label="Дистанция R"
+              value={distStr}
+              onChange={setDistStr}
+              step={distUnit === 'km' ? 0.5 : 10}
+              min={0.001}
+              size="sm"
+              helpKey="friis_fspl"
+              suffixSlot={
+                <select
+                  aria-label="Единица дистанции"
+                  value={distUnit}
+                  onChange={(e) => setDistUnit(e.target.value as 'km' | 'm')}
+                  className="px-2 py-1.5 text-xs font-mono rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 shrink-0"
                 >
-                  Дистанция R
-                </label>
-                <div className="flex gap-1.5">
-                  <input
-                    id="link-dist"
-                    type="number"
-                    step="any"
-                    value={distStr}
-                    onChange={(e) => setDistStr(e.target.value)}
-                    className="w-full px-2.5 py-2 text-sm font-mono tabular-nums rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-blue-600"
-                  />
-                  <select
-                    aria-label="Единица дистанции"
-                    value={distUnit}
-                    onChange={(e) => setDistUnit(e.target.value as 'km' | 'm')}
-                    className="px-2 py-2 text-xs font-mono rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100"
-                  >
-                    <option value="km">км</option>
-                    <option value="m">м</option>
-                  </select>
-                </div>
-              </div>
-            </div>
+                  <option value="km">км</option>
+                  <option value="m">м</option>
+                </select>
+              }
+            />
 
-            <div className="grid grid-cols-2 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
-              <div>
-                <label htmlFor="tx-power" className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">
-                  P передатчика (дБм)
-                </label>
-                <input
-                  id="tx-power"
-                  type="number"
-                  step="any"
-                  value={txPowerStr}
-                  onChange={(e) => setTxPowerStr(e.target.value)}
-                  className="w-full px-3 py-2 text-sm font-mono tabular-nums rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100"
-                />
-              </div>
-              <div>
-                <label htmlFor="tx-loss" className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">
-                  Потери фидера TX (дБ)
-                </label>
-                <input
+            <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-4">
+              <MetrologyNumberField
+                id="tx-power"
+                label="P передатчика"
+                unitLabel="дБм"
+                value={txPowerStr}
+                onChange={setTxPowerStr}
+                step={1}
+                allowNegative
+                size="sm"
+                helpKey="eirp_erp"
+                slider={{ min: -20, max: 50, step: 1, minLabel: '−20 дБм', maxLabel: '+50 дБм' }}
+              />
+
+              <MetrologyNumberField
+                id="tx-gain"
+                label="Усиление антенны TX"
+                unitLabel="дБи"
+                value={txGainStr}
+                onChange={setTxGainStr}
+                step={1}
+                allowNegative
+                size="sm"
+                slider={{ min: 0, max: 35, step: 0.5, minLabel: '0 дБи', maxLabel: '35 дБи' }}
+              />
+
+              <MetrologyNumberField
+                id="rx-gain"
+                label="Усиление антенны RX"
+                unitLabel="дБи"
+                value={rxGainStr}
+                onChange={setRxGainStr}
+                step={1}
+                allowNegative
+                size="sm"
+                slider={{ min: 0, max: 35, step: 0.5, minLabel: '0 дБи', maxLabel: '35 дБи' }}
+              />
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3">
+                <MetrologyNumberField
                   id="tx-loss"
-                  type="number"
-                  step="any"
+                  label="Потери фидера TX"
+                  unitLabel="дБ"
                   value={txLossStr}
-                  onChange={(e) => setTxLossStr(e.target.value)}
-                  className="w-full px-3 py-2 text-sm font-mono tabular-nums rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+                  onChange={setTxLossStr}
+                  step={0.5}
+                  min={0}
+                  size="sm"
                 />
-              </div>
-              <div>
-                <label htmlFor="tx-gain" className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">
-                  Усиление TX (дБи)
-                </label>
-                <input
-                  id="tx-gain"
-                  type="number"
-                  step="any"
-                  value={txGainStr}
-                  onChange={(e) => setTxGainStr(e.target.value)}
-                  className="w-full px-3 py-2 text-sm font-mono tabular-nums rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100"
-                />
-              </div>
-              <div>
-                <label htmlFor="rx-gain" className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">
-                  Усиление RX (дБи)
-                </label>
-                <input
-                  id="rx-gain"
-                  type="number"
-                  step="any"
-                  value={rxGainStr}
-                  onChange={(e) => setRxGainStr(e.target.value)}
-                  className="w-full px-3 py-2 text-sm font-mono tabular-nums rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100"
-                />
-              </div>
-              <div>
-                <label htmlFor="rx-loss" className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">
-                  Потери фидера RX (дБ)
-                </label>
-                <input
+                <MetrologyNumberField
                   id="rx-loss"
-                  type="number"
-                  step="any"
+                  label="Потери фидера RX"
+                  unitLabel="дБ"
                   value={rxLossStr}
-                  onChange={(e) => setRxLossStr(e.target.value)}
-                  className="w-full px-3 py-2 text-sm font-mono tabular-nums rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+                  onChange={setRxLossStr}
+                  step={0.5}
+                  min={0}
+                  size="sm"
                 />
               </div>
-              <div>
-                <label htmlFor="aperture-d" className="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1.5">
-                  Апертура антенны D (м)
-                </label>
-                <input
-                  id="aperture-d"
-                  type="number"
-                  step="any"
-                  min="0"
-                  value={apertureStr}
-                  onChange={(e) => setApertureStr(e.target.value)}
-                  className="w-full px-3 py-2 text-sm font-mono tabular-nums rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100"
-                />
-              </div>
+
+              <MetrologyNumberField
+                id="aperture-d"
+                label="Размер апертуры D"
+                unitLabel="м"
+                value={apertureStr}
+                onChange={setApertureStr}
+                step={0.1}
+                min={0.01}
+                size="sm"
+                helpKey="far_field"
+              />
             </div>
 
             <button
@@ -715,7 +731,7 @@ export const AntennaConverter: React.FC<AntennaConverterProps> = ({ onSaveEntry 
             </button>
           </div>
 
-          <div className="lg:col-span-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-6">
+          <div className="lg:col-span-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 space-y-6">
             {!linkResult ? (
               <div role="alert" className="py-16 text-center text-sm text-slate-500 dark:text-slate-400">
                 Частота и дистанция должны быть строго положительными числами.
@@ -858,6 +874,7 @@ export const AntennaConverter: React.FC<AntennaConverterProps> = ({ onSaveEntry 
                       label="ЭИИМ в ваттах"
                       value={formatMetricWithPrefix(linkResult.eirpWatts, 'Вт').formatted}
                       unit={formatMetricWithPrefix(linkResult.eirpWatts, 'Вт').unit}
+                      helpKey="eirp_erp"
                     />
                   </div>
                   <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
@@ -865,16 +882,19 @@ export const AntennaConverter: React.FC<AntennaConverterProps> = ({ onSaveEntry 
                       label="ЭИМ (ERP, относ. диполя)"
                       value={formatSignedDb(linkResult.erpDbm, 2)}
                       unit="дБм"
+                      helpKey="eirp_erp"
                     />
                     <CopyableMetric
                       label="Граница дальней зоны (2D²/λ)"
                       value={formatMetrologyNumber(linkResult.farFieldM, 2)}
                       unit="м"
+                      helpKey="far_field"
                     />
                     <CopyableMetric
                       label="Радиус 1-й зоны Френеля (центр)"
                       value={formatMetrologyNumber(linkResult.fresnelRadiusM, 2)}
                       unit="м"
+                      helpKey="fresnel_zone"
                     />
                   </div>
                 </div>
@@ -887,23 +907,20 @@ export const AntennaConverter: React.FC<AntennaConverterProps> = ({ onSaveEntry 
       {/* SUB-TAB 3: ANTENNA FACTOR & FIELD STRENGTH (EMC / METROLOGY) */}
       {subTab === 'field' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <div className="lg:col-span-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-5">
-            <div>
-              <label htmlFor="af-freq" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
-                Частота измерения (МГц)
-              </label>
-              <input
-                id="af-freq"
-                type="number"
-                step="any"
-                value={afFreqStr}
-                onChange={(e) => setAfFreqStr(e.target.value)}
-                className="w-full px-3.5 py-2.5 text-base font-mono tabular-nums rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100"
-              />
-            </div>
+          <div className="lg:col-span-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 space-y-5">
+            <MetrologyNumberField
+              id="af-freq"
+              label="Частота измерения"
+              unitLabel="МГц"
+              value={afFreqStr}
+              onChange={setAfFreqStr}
+              step={10}
+              min={0.1}
+              slider={{ min: 30, max: 3000, step: 10, minLabel: '30 МГц', maxLabel: '3 ГГц' }}
+            />
 
-            <div>
-              <div className="flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-800 mb-3">
+            <div className="space-y-3">
+              <div className="flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-800">
                 <button
                   type="button"
                   onClick={() => setAfMode('gain_dbi')}
@@ -927,32 +944,31 @@ export const AntennaConverter: React.FC<AntennaConverterProps> = ({ onSaveEntry 
                   По фактору AF (дБ/м)
                 </button>
               </div>
-              <label htmlFor="af-val" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-                {afMode === 'gain_dbi' ? 'Коэффициент усиления G (дБи)' : 'Коэффициент калибровки AF (дБ/м)'}
-              </label>
-              <input
+
+              <MetrologyNumberField
                 id="af-val"
-                type="number"
-                step="any"
+                label={afMode === 'gain_dbi' ? 'Коэффициент усиления G' : 'Коэффициент калибровки AF'}
+                unitLabel={afMode === 'gain_dbi' ? 'дБи' : 'дБ/м'}
                 value={afValueStr}
-                onChange={(e) => setAfValueStr(e.target.value)}
-                className="w-full px-3.5 py-2.5 text-base font-mono tabular-nums rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100"
+                onChange={setAfValueStr}
+                step={0.5}
+                allowNegative
+                helpKey="antenna_factor"
+                slider={{ min: -10, max: 40, step: 0.5, minLabel: '−10', maxLabel: '+40' }}
               />
             </div>
 
-            <div>
-              <label htmlFor="rx-dbuv" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-                Напряжение на приёмнике U_пр (дБмкВ)
-              </label>
-              <input
-                id="rx-dbuv"
-                type="number"
-                step="any"
-                value={rxDbuvStr}
-                onChange={(e) => setRxDbuvStr(e.target.value)}
-                className="w-full px-3.5 py-2.5 text-base font-mono tabular-nums rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100"
-              />
-            </div>
+            <MetrologyNumberField
+              id="rx-dbuv"
+              label="Напряжение на приёмнике U_пр"
+              unitLabel="дБмкВ"
+              value={rxDbuvStr}
+              onChange={setRxDbuvStr}
+              step={1}
+              allowNegative
+              helpKey="field_strength"
+              slider={{ min: 0, max: 140, step: 1, minLabel: '0 дБмкВ', maxLabel: '140 дБмкВ' }}
+            />
 
             <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800">
               <span className="text-xs font-medium text-slate-600 dark:text-slate-400">
@@ -996,7 +1012,7 @@ export const AntennaConverter: React.FC<AntennaConverterProps> = ({ onSaveEntry 
             </button>
           </div>
 
-          <div className="lg:col-span-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-6">
+          <div className="lg:col-span-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 space-y-6">
             {!fieldResult ? (
               <div role="alert" className="py-16 text-center text-sm text-slate-500 dark:text-slate-400">
                 Введите положительное значение частоты для расчёта параметров измерительной антенны.
@@ -1052,18 +1068,21 @@ export const AntennaConverter: React.FC<AntennaConverterProps> = ({ onSaveEntry 
                     label="Коэффициент усиления антенны (G)"
                     value={formatSignedDb(fieldResult.gainDbi, 2)}
                     unit="дБи"
+                    helpKey="antenna_factor"
                   />
                   <CopyableMetric
                     label="Эффективная площадь раскрыва (A_e)"
                     value={formatMetrologyNumber(fieldResult.effectiveApertureM2, 5)}
                     unit="м²"
                     subtext={`${formatMetrologyNumber(fieldResult.effectiveApertureM2 * 1e4, 2)} см²`}
+                    helpKey="effective_aperture"
                   />
                   <CopyableMetric
                     label="Плотность потока мощности (S = E² / 377)"
                     value={formatMetricWithPrefix(fieldResult.powerDensityWPerM2, 'Вт/м²').formatted}
                     unit={formatMetricWithPrefix(fieldResult.powerDensityWPerM2, 'Вт/м²').unit}
                     subtext={`${formatMetrologyNumber(fieldResult.powerDensityWPerM2 * 100, 4)} мкВт/см²`}
+                    helpKey="field_strength"
                   />
                 </div>
 
