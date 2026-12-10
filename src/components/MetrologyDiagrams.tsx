@@ -14,7 +14,7 @@ import {
 } from '../utils/metrology';
 
 /* ==========================================================================
-   1. RF Power Benchmark Scale + Sine-Wave Voltage Geometry
+   1. RF Power Benchmark Scale + Sine-Wave Voltage Geometry (Mobile-First Crisp)
    ========================================================================== */
 
 interface RfLevelVisualizerProps {
@@ -43,21 +43,20 @@ export const RfLevelVisualizer: React.FC<RfLevelVisualizerProps> = ({
   onSelectDbm,
 }) => {
   const clampedDbm = Math.max(-120, Math.min(60, dbm));
-  const toX = (val: number) => 22 + ((Math.max(-120, Math.min(60, val)) + 120) / 180) * 756;
-  const pointerX = toX(clampedDbm);
+  const pointerPct = ((clampedDbm + 120) / 180) * 100;
   const summary = useMemo(() => classifyRfPowerLevel(dbm), [dbm]);
 
   const vPeakFmt = formatMetricWithPrefix(vPeak, 'В');
   const vRmsFmt = formatMetricWithPrefix(vRms, 'В');
   const vPpFmt = formatMetricWithPrefix(vPp, 'В');
 
-  // Build clean 2-cycle sine path for harmonic voltage visualization
+  // Compact 420x170 viewBox so lines & labels stay large and sharp even on 360px phones
   const sinePath = useMemo(() => {
     const pts: string[] = [];
-    const x0 = 56;
-    const width = 500;
-    const midY = 58;
-    const amp = 34;
+    const x0 = 42;
+    const width = 342;
+    const midY = 88;
+    const amp = 56;
     for (let i = 0; i <= 100; i++) {
       const t = i / 100;
       const x = x0 + t * width;
@@ -67,297 +66,245 @@ export const RfLevelVisualizer: React.FC<RfLevelVisualizerProps> = ({
     return pts.join(' ');
   }, []);
 
-  // RMS line sits at 1/sqrt(2) = 0.7071 of amplitude above midY
-  const rmsY = 58 - 34 * Math.SQRT1_2;
+  const rmsY = 88 - 56 * Math.SQRT1_2; // ~48.4
 
+  // Zone percentage widths across -120..+60 (180 dB total)
+  // -120..-90 (30), -90..-30 (60), -30..+20 (50), +20..+40 (20), +40..+60 (20)
   return (
     <div className="space-y-4 pb-6 border-b border-slate-200 dark:border-slate-800">
-      {/* Part A: Interactive RF Power Level Scale with Physical Landmarks */}
-      <div className="rounded-lg border border-slate-200/90 dark:border-slate-800 bg-slate-50/70 dark:bg-[#080C14] p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
-          <div className="text-xs font-medium text-slate-600 dark:text-slate-300">
-            Шкала уровней ВЧ и реальные ориентиры мощности
+      {/* Part A: Interactive RF Power Level Scale with HTML Benchmarks */}
+      <div className="rounded-xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/70 dark:bg-[#080C14] p-4 sm:p-5 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
+          <div className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+            Уровень ВЧ-мощности на логарифмической шкале
           </div>
-          <div className={`text-xs font-medium ${ZONE_TONE_CLASSES[summary.tone]}`}>
+          <div className={`text-xs sm:text-sm font-medium ${ZONE_TONE_CLASSES[summary.tone]}`}>
             {summary.zoneLabel}
           </div>
         </div>
 
-        <svg
-          viewBox="0 0 800 108"
-          preserveAspectRatio="xMidYMid meet"
-          className="w-full h-auto block"
-          role="img"
-          aria-label={`Диаграмма уровня мощности: ${formatSignedDb(dbm)} дБм, ближайший ориентир ${summary.nearestBenchmark.shortLabel}`}
-        >
-          {/* Color-coded operating zone bands */}
-          <rect
-            x={toX(-120)}
-            y="34"
-            width={toX(-90) - toX(-120)}
-            height="10"
-            rx="5"
-            className="fill-slate-300/80 dark:fill-slate-700/80"
-          />
-          <rect
-            x={toX(-90)}
-            y="34"
-            width={toX(-30) - toX(-90)}
-            height="10"
-            className="fill-sky-400/35 dark:fill-sky-500/25"
-          />
-          <rect
-            x={toX(-30)}
-            y="34"
-            width={toX(20) - toX(-30)}
-            height="10"
-            className="fill-blue-600/30 dark:fill-blue-500/30"
-          />
-          <rect
-            x={toX(20)}
-            y="34"
-            width={toX(40) - toX(20)}
-            height="10"
-            className="fill-amber-500/35 dark:fill-amber-400/30"
-          />
-          <rect
-            x={toX(40)}
-            y="34"
-            width={toX(60) - toX(40)}
-            height="10"
-            rx="5"
-            className="fill-rose-500/35 dark:fill-rose-500/35"
-          />
+        {/* Bold HTML Gauge Track */}
+        <div className="space-y-2 pt-2">
+          <div
+            className="relative h-5 rounded-full bg-slate-200 dark:bg-slate-800"
+            role="img"
+            aria-label={`Шкала мощности: ${formatSignedDb(dbm)} дБм, ближайший ориентир ${summary.nearestBenchmark.shortLabel}`}
+          >
+            {/* Operating zone segments */}
+            <div className="absolute inset-0 rounded-full overflow-hidden flex">
+              <div style={{ width: '16.67%' }} className="bg-slate-300/80 dark:bg-slate-700/80 h-full" />
+              <div style={{ width: '33.33%' }} className="bg-sky-400/35 dark:bg-sky-500/25 h-full" />
+              <div style={{ width: '27.78%' }} className="bg-blue-600/30 dark:bg-blue-500/30 h-full" />
+              <div style={{ width: '11.11%' }} className="bg-amber-500/40 dark:bg-amber-400/30 h-full" />
+              <div style={{ width: '11.11%' }} className="bg-rose-500/40 dark:bg-rose-500/35 h-full" />
+            </div>
 
-          {/* Active fill up to pointer */}
-          <rect
-            x={toX(-120)}
-            y="36"
-            width={Math.max(4, pointerX - toX(-120))}
-            height="6"
-            rx="3"
-            className="fill-blue-700 dark:fill-sky-400"
-          />
+            {/* Active progress bar */}
+            <div
+              style={{ width: `${Math.max(2, pointerPct)}%` }}
+              className="absolute left-0 top-1 bottom-1 rounded-full bg-blue-700 dark:bg-sky-400 transition-all duration-200"
+            />
 
-          {/* Benchmark markers */}
-          {RF_POWER_BENCHMARKS.map((bm, idx) => {
-            const x = toX(bm.dbm);
-            const isNearest = bm.dbm === summary.nearestBenchmark.dbm;
-            const staggerTop = idx % 2 === 0;
-            const anchor =
-              bm.dbm === -120 ? 'start' : bm.dbm === 60 ? 'end' : 'middle';
-            return (
-              <g
-                key={bm.dbm}
-                onClick={onSelectDbm ? () => onSelectDbm(bm.dbm) : undefined}
-                className={onSelectDbm ? 'cursor-pointer' : undefined}
-              >
-                <line
-                  x1={x}
-                  y1={staggerTop ? 24 : 30}
-                  x2={x}
-                  y2="54"
-                  className={
-                    isNearest
-                      ? 'stroke-blue-700 dark:stroke-sky-400'
-                      : 'stroke-slate-300 dark:stroke-slate-700'
-                  }
-                  strokeWidth={isNearest ? '1.6' : '1'}
-                />
-                {staggerTop ? (
-                  <text
-                    x={x}
-                    y="17"
-                    textAnchor={anchor}
-                    className={`text-[10.5px] font-sans ${
-                      isNearest
-                        ? 'fill-blue-700 dark:fill-sky-300 font-semibold'
-                        : 'fill-slate-500 dark:fill-slate-400'
-                    }`}
-                  >
-                    {bm.shortLabel}
-                  </text>
-                ) : (
-                  <text
-                    x={x}
-                    y="98"
-                    textAnchor={anchor}
-                    className={`text-[10.5px] font-sans ${
-                      isNearest
-                        ? 'fill-blue-700 dark:fill-sky-300 font-semibold'
-                        : 'fill-slate-500 dark:fill-slate-400'
-                    }`}
-                  >
-                    {bm.shortLabel}
-                  </text>
-                )}
-                <text
-                  x={x}
-                  y="70"
-                  textAnchor={anchor}
-                  className="fill-slate-500 dark:fill-slate-400 text-[10px] font-mono"
-                >
-                  {bm.dbm > 0 ? `+${bm.dbm}` : bm.dbm}
-                </text>
-              </g>
-            );
-          })}
+            {/* Prominent calibrated pointer knob */}
+            <div
+              style={{ left: `${pointerPct}%` }}
+              className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-blue-700 dark:bg-sky-400 border-[3px] border-white dark:border-slate-900 shadow-md transition-all duration-200"
+            />
+          </div>
 
-          {/* Active pointer needle */}
-          <line
-            x1={pointerX}
-            y1="26"
-            x2={pointerX}
-            y2="52"
-            className="stroke-blue-700 dark:stroke-sky-300"
-            strokeWidth="2"
-          />
-          <circle
-            cx={pointerX}
-            cy="39"
-            r="6.5"
-            className="fill-blue-700 dark:fill-sky-400 stroke-white dark:stroke-slate-900"
-            strokeWidth="2.5"
-          />
-        </svg>
+          {/* Mathematically exact scale ticks across -120..+60 dBm (every 60 dB) */}
+          <div className="relative h-5 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
+            <span className="absolute left-0">−120</span>
+            <span className="absolute left-1/3 -translate-x-1/2">−60</span>
+            <span className="absolute left-2/3 -translate-x-1/2 font-semibold text-slate-800 dark:text-slate-100">
+              0 дБм
+            </span>
+            <span className="absolute right-0">+60</span>
+          </div>
+        </div>
 
-        <div className="mt-2 pt-2.5 border-t border-slate-200/80 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400">
-          <span>
+        {/* Nearest Benchmark Callout */}
+        <div className="rounded-lg bg-white dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800 px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 text-xs sm:text-sm">
+          <div className="text-slate-600 dark:text-slate-300">
             Ближайший ориентир:{' '}
-            <strong className="font-semibold text-slate-900 dark:text-slate-100">
+            <strong className="font-semibold text-slate-900 dark:text-slate-50">
               {summary.nearestBenchmark.shortLabel}
             </strong>{' '}
-            ({summary.nearestBenchmark.description})
+            <span className="text-slate-500 dark:text-slate-400">
+              ({summary.nearestBenchmark.description})
+            </span>
+          </div>
+          <span className="font-mono tabular-nums font-semibold text-blue-700 dark:text-sky-400 shrink-0">
+            Δ = {formatSignedDb(summary.deltaFromNearestDb, 1)} дБ
           </span>
-          <span className="font-mono tabular-nums text-slate-700 dark:text-slate-300">
-            Δ = {formatSignedDb(summary.deltaFromNearestDb, 1)} дБ · нажмите метку на шкале
-          </span>
+        </div>
+
+        {/* Touch-friendly Balanced Benchmark Selector Grid (2 cols mobile, 4 cols desktop) */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          {RF_POWER_BENCHMARKS.filter((bm) => bm.dbm !== -30).map((bm) => {
+            const isNearest = bm.dbm === summary.nearestBenchmark.dbm;
+            return (
+              <button
+                key={bm.dbm}
+                type="button"
+                onClick={onSelectDbm ? () => onSelectDbm(bm.dbm) : undefined}
+                className={`px-3 py-2 rounded-lg border text-left transition-colors cursor-pointer ${
+                  isNearest
+                    ? 'border-blue-600 dark:border-sky-400 bg-blue-50/80 dark:bg-sky-950/60 text-blue-800 dark:text-sky-200'
+                    : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 text-slate-700 dark:text-slate-300 hover:border-blue-400 dark:hover:border-sky-500'
+                }`}
+              >
+                <div className="text-xs font-medium leading-snug">
+                  {bm.shortLabel}
+                </div>
+                <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 mt-0.5">
+                  {bm.dbm > 0 ? `+${bm.dbm}` : bm.dbm} дБм
+                </div>
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      {/* Part B: Harmonic Voltage Geometry (Vpeak / Vrms / Vpp) */}
-      <div className="rounded-lg border border-slate-200/90 dark:border-slate-800 bg-slate-50/70 dark:bg-[#080C14] p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-2 text-xs text-slate-600 dark:text-slate-400">
-          <span className="font-medium text-slate-700 dark:text-slate-300">
-            Геометрия синусоидального напряжения на нагрузке {impedanceOhm} Ом
+      {/* Part B: Large Harmonic Voltage Oscilloscope + Readable Value Strip */}
+      <div className="rounded-xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/70 dark:bg-[#080C14] p-4 sm:p-5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+            Синусоидальное напряжение ({impedanceOhm} Ом)
           </span>
-          <span className="font-mono tabular-nums">
-            V_пик = √2 · V_СКЗ · V_pp = 2√2 · V_СКЗ
+          <span className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
+            V_пик = √2·V_СКЗ · V_pp = 2√2·V_СКЗ
           </span>
         </div>
 
         <svg
-          viewBox="0 0 760 116"
-          className="w-full h-auto block"
+          viewBox="0 0 420 172"
+          className="w-full h-40 sm:h-44 block"
           role="img"
           aria-label={`Синусоида напряжения: амплитуда ${vPeakFmt.formatted} ${vPeakFmt.unit}, СКЗ ${vRmsFmt.formatted} ${vRmsFmt.unit}, размах ${vPpFmt.formatted} ${vPpFmt.unit}`}
         >
           {/* Baseline 0 V */}
           <line
-            x1="56"
-            y1="58"
-            x2="564"
-            y2="58"
+            x1="42"
+            y1="88"
+            x2="388"
+            y2="88"
             className="stroke-slate-300 dark:stroke-slate-700"
-            strokeWidth="1"
+            strokeWidth="1.25"
           />
           <text
-            x="48"
-            y="62"
+            x="34"
+            y="92"
             textAnchor="end"
-            className="fill-slate-400 dark:fill-slate-500 text-[10.5px] font-mono"
+            className="fill-slate-500 dark:fill-slate-400 text-[13px] font-mono"
           >
             0 В
           </text>
 
-          {/* Peak guide lines */}
+          {/* Peak + / - guide lines */}
           <line
-            x1="56"
-            y1="24"
-            x2="564"
-            y2="24"
-            className="stroke-blue-600/35 dark:stroke-sky-400/35"
-            strokeWidth="1"
-            strokeDasharray="3 3"
+            x1="42"
+            y1="32"
+            x2="388"
+            y2="32"
+            className="stroke-blue-600/40 dark:stroke-sky-400/40"
+            strokeWidth="1.25"
+            strokeDasharray="4 4"
           />
+          <text
+            x="34"
+            y="36"
+            textAnchor="end"
+            className="fill-blue-700 dark:fill-sky-400 text-[12px] font-mono font-semibold"
+          >
+            +Vп
+          </text>
+
           <line
-            x1="56"
-            y1="92"
-            x2="564"
-            y2="92"
-            className="stroke-slate-300/70 dark:stroke-slate-700/70"
-            strokeWidth="1"
-            strokeDasharray="3 3"
+            x1="42"
+            y1="144"
+            x2="388"
+            y2="144"
+            className="stroke-slate-300/80 dark:stroke-slate-700/80"
+            strokeWidth="1.25"
+            strokeDasharray="4 4"
           />
+          <text
+            x="34"
+            y="148"
+            textAnchor="end"
+            className="fill-slate-500 dark:fill-slate-400 text-[12px] font-mono"
+          >
+            −Vп
+          </text>
 
           {/* RMS dashed line */}
           <line
-            x1="56"
+            x1="42"
             y1={rmsY}
-            x2="564"
+            x2="388"
             y2={rmsY}
             className="stroke-amber-600 dark:stroke-amber-400"
-            strokeWidth="1.4"
-            strokeDasharray="6 4"
+            strokeWidth="2"
+            strokeDasharray="7 4"
           />
+          <text
+            x="388"
+            y="18"
+            textAnchor="end"
+            className="fill-amber-700 dark:fill-amber-400 text-[12px] font-mono font-semibold"
+          >
+            --- V_СКЗ (0,707·Vп)
+          </text>
 
-          {/* Sine trace */}
+          {/* Thick Sine Wave */}
           <path
             d={sinePath}
             fill="none"
             className="stroke-blue-700 dark:stroke-sky-400"
-            strokeWidth="2.3"
+            strokeWidth="3.2"
             strokeLinecap="round"
           />
 
-          {/* Vpp vertical bracket on the right of the wave */}
-          <line
-            x1="576"
-            y1="24"
-            x2="576"
-            y2="92"
-            className="stroke-slate-500 dark:stroke-slate-400"
-            strokeWidth="1.25"
-          />
-          <line x1="570" y1="24" x2="582" y2="24" className="stroke-slate-500 dark:stroke-slate-400" strokeWidth="1.25" />
-          <line x1="570" y1="92" x2="582" y2="92" className="stroke-slate-500 dark:stroke-slate-400" strokeWidth="1.25" />
-
-          {/* Right-side calibrated callout values */}
-          <text
-            x="592"
-            y="26"
-            className="fill-blue-700 dark:fill-sky-400 text-[11px] font-mono font-semibold"
-          >
-            V_пик: {vPeakFmt.formatted} {vPeakFmt.unit}
-          </text>
-          <text
-            x="592"
-            y={rmsY + 14}
-            className="fill-amber-700 dark:fill-amber-400 text-[11px] font-mono font-semibold"
-          >
-            V_СКЗ: {vRmsFmt.formatted} {vRmsFmt.unit}
-          </text>
-          <text
-            x="592"
-            y="95"
-            className="fill-slate-700 dark:fill-slate-200 text-[11px] font-mono font-semibold"
-          >
-            V_pp: {vPpFmt.formatted} {vPpFmt.unit}
-          </text>
+          {/* Vpp right vertical bracket */}
+          <line x1="398" y1="32" x2="398" y2="144" className="stroke-slate-500 dark:stroke-slate-400" strokeWidth="1.6" />
+          <line x1="392" y1="32" x2="404" y2="32" className="stroke-slate-500 dark:stroke-slate-400" strokeWidth="1.6" />
+          <line x1="392" y1="144" x2="404" y2="144" className="stroke-slate-500 dark:stroke-slate-400" strokeWidth="1.6" />
         </svg>
+
+        {/* Crisp HTML Metric Strip (100% readable on every phone) */}
+        <div className="grid grid-cols-3 gap-2.5 pt-1">
+          <div className="rounded-lg bg-white dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800 px-3 py-2">
+            <div className="text-xs text-blue-700 dark:text-sky-400 font-medium">Амплитуда V_пик</div>
+            <div className="text-sm sm:text-base font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-50 mt-0.5">
+              {vPeakFmt.formatted} {vPeakFmt.unit}
+            </div>
+          </div>
+          <div className="rounded-lg bg-white dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800 px-3 py-2">
+            <div className="text-xs text-amber-700 dark:text-amber-400 font-medium">СКЗ V_rms</div>
+            <div className="text-sm sm:text-base font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-50 mt-0.5">
+              {vRmsFmt.formatted} {vRmsFmt.unit}
+            </div>
+          </div>
+          <div className="rounded-lg bg-white dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800 px-3 py-2">
+            <div className="text-xs text-slate-600 dark:text-slate-400 font-medium">Размах V_pp</div>
+            <div className="text-sm sm:text-base font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-50 mt-0.5">
+              {vPpFmt.formatted} {vPpFmt.unit}
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );
 };
 
 /* ==========================================================================
-   2. Asymmetric Tolerance Corridor (dB <-> %)
+   2. Asymmetric Tolerance Corridor (dB <-> %) — Bold HTML Bar Chart
    ========================================================================== */
 
 interface ErrorAsymmetryDiagramProps {
   upperPct: number;
-  lowerPct: number; // negative number, e.g. -10.87
-  labelSuffix?: string;
+  lowerPct: number;
 }
 
 export const ErrorAsymmetryDiagram: React.FC<ErrorAsymmetryDiagramProps> = ({
@@ -367,84 +314,49 @@ export const ErrorAsymmetryDiagram: React.FC<ErrorAsymmetryDiagramProps> = ({
   const absLower = Math.abs(lowerPct);
   const absUpper = Math.abs(upperPct);
   const maxSpan = Math.max(absLower, absUpper, 1);
-  // Center is at x=240 inside 480 width; each side has 190px max bar length
-  const leftW = Math.min(185, (absLower / maxSpan) * 185);
-  const rightW = Math.min(185, (absUpper / maxSpan) * 185);
+  const leftWidthPct = Math.max(4, Math.min(100, (absLower / maxSpan) * 100));
+  const rightWidthPct = Math.max(4, Math.min(100, (absUpper / maxSpan) * 100));
 
   return (
-    <div className="rounded-lg border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-[#080C14] p-3">
-      <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 mb-1.5">
-        <span>Асимметрия границ допуска вокруг номинала (0%)</span>
-        <span className="font-mono tabular-nums">
-          {formatMetrologyNumber(lowerPct, 2)}% … +{formatMetrologyNumber(upperPct, 2)}%
+    <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-[#080C14] p-4 space-y-3">
+      <div className="text-xs sm:text-sm font-medium text-slate-700 dark:text-slate-300">
+        Асимметрия границ допуска вокруг номинала (0%)
+      </div>
+
+      {/* Clear Top Labels */}
+      <div className="flex items-center justify-between text-sm font-mono tabular-nums font-semibold">
+        <span className="text-amber-700 dark:text-amber-400">
+          {formatMetrologyNumber(lowerPct, 2)}%
+        </span>
+        <span className="text-xs font-sans font-normal text-slate-500 dark:text-slate-400">
+          0% (номинал)
+        </span>
+        <span className="text-blue-700 dark:text-sky-400">
+          +{formatMetrologyNumber(upperPct, 2)}%
         </span>
       </div>
-      <svg
-        viewBox="0 0 480 48"
-        className="w-full h-auto block"
+
+      {/* Diverging Horizontal Bar */}
+      <div
+        className="grid grid-cols-2 items-center gap-0 h-7 rounded-lg bg-slate-200/70 dark:bg-slate-800 overflow-hidden relative"
         role="img"
         aria-label={`Диаграмма асимметрии допуска: нижняя граница ${formatMetrologyNumber(lowerPct, 2)}%, верхняя граница +${formatMetrologyNumber(upperPct, 2)}%`}
       >
-        <rect
-          x="32"
-          y="16"
-          width="416"
-          height="12"
-          rx="6"
-          className="fill-slate-200/70 dark:fill-slate-800"
-        />
-        {/* Lower bar (left of center) */}
-        <rect
-          x={240 - leftW}
-          y="16"
-          width={Math.max(2, leftW)}
-          height="12"
-          rx="3"
-          className="fill-amber-500/85 dark:fill-amber-400/85"
-        />
-        {/* Upper bar (right of center) */}
-        <rect
-          x="240"
-          y="16"
-          width={Math.max(2, rightW)}
-          height="12"
-          rx="3"
-          className="fill-blue-600/85 dark:fill-sky-400/85"
-        />
-        {/* Nominal 0% center line */}
-        <line
-          x1="240"
-          y1="8"
-          x2="240"
-          y2="34"
-          className="stroke-slate-700 dark:stroke-slate-200"
-          strokeWidth="1.6"
-        />
-        <text
-          x="240"
-          y="45"
-          textAnchor="middle"
-          className="fill-slate-600 dark:fill-slate-300 text-[10px] font-mono"
-        >
-          0% (номинал)
-        </text>
-        <text
-          x={Math.max(32, 240 - leftW)}
-          y="12"
-          textAnchor="start"
-          className="fill-amber-700 dark:fill-amber-400 text-[10px] font-mono font-medium"
-        >
-          {formatMetrologyNumber(lowerPct, 1)}%
-        </text>
-        <text
-          x={Math.min(448, 240 + rightW)}
-          y="12"
-          textAnchor="end"
-          className="fill-blue-700 dark:fill-sky-400 text-[10px] font-mono font-medium"
-        >
-          +{formatMetrologyNumber(upperPct, 1)}%
-        </text>
-      </svg>
+        {/* Left half (Lower bound grows right-to-left from center) */}
+        <div className="h-full flex justify-end border-r-2 border-slate-800 dark:border-slate-100">
+          <div
+            style={{ width: `${leftWidthPct}%` }}
+            className="h-full bg-amber-500 dark:bg-amber-400 transition-all duration-200"
+          />
+        </div>
+        {/* Right half (Upper bound grows left-to-right from center) */}
+        <div className="h-full flex justify-start">
+          <div
+            style={{ width: `${rightWidthPct}%` }}
+            className="h-full bg-blue-600 dark:bg-sky-400 transition-all duration-200"
+          />
+        </div>
+      </div>
     </div>
   );
 };
@@ -460,9 +372,9 @@ interface RssVarianceChartProps {
 }
 
 const RSS_COLORS = [
-  { bar: 'bg-blue-600 dark:bg-sky-400', dot: 'bg-blue-600 dark:bg-sky-400' },
-  { bar: 'bg-emerald-600 dark:bg-emerald-400', dot: 'bg-emerald-600 dark:bg-emerald-400' },
-  { bar: 'bg-amber-500 dark:bg-amber-400', dot: 'bg-amber-500 dark:bg-amber-400' },
+  { bar: 'bg-blue-600 dark:bg-sky-400 text-white dark:text-slate-950', dot: 'bg-blue-600 dark:bg-sky-400' },
+  { bar: 'bg-emerald-600 dark:bg-emerald-400 text-white dark:text-slate-950', dot: 'bg-emerald-600 dark:bg-emerald-400' },
+  { bar: 'bg-amber-500 dark:bg-amber-400 text-slate-950', dot: 'bg-amber-500 dark:bg-amber-400' },
 ];
 
 export const RssVarianceChart: React.FC<RssVarianceChartProps> = ({ u1, u2, u3 }) => {
@@ -477,13 +389,13 @@ export const RssVarianceChart: React.FC<RssVarianceChartProps> = ({ u1, u2, u3 }
   );
 
   return (
-    <div className="rounded-lg border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-[#080C14] p-3 space-y-2.5">
-      <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
-        <span>Вклад составляющих в суммарную дисперсию (uᵢ² / u_c²)</span>
-        <span className="font-mono">100%</span>
+    <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-[#080C14] p-4 space-y-3">
+      <div className="flex items-center justify-between text-xs sm:text-sm text-slate-700 dark:text-slate-300 font-medium">
+        <span>Вклад в суммарную дисперсию (uᵢ² / u_c²)</span>
+        <span className="font-mono text-slate-500 dark:text-slate-400">100%</span>
       </div>
       <div
-        className="w-full h-3 rounded-full overflow-hidden flex bg-slate-200 dark:bg-slate-800"
+        className="w-full h-6 rounded-lg overflow-hidden flex bg-slate-200 dark:bg-slate-800"
         role="img"
         aria-label={`Вклад в дисперсию: ${shares.map((s) => `${s.label} ${s.varianceSharePct.toFixed(1)}%`).join(', ')}`}
       >
@@ -491,16 +403,23 @@ export const RssVarianceChart: React.FC<RssVarianceChartProps> = ({ u1, u2, u3 }
           <div
             key={item.id}
             style={{ width: `${item.varianceSharePct}%` }}
-            className={`${RSS_COLORS[idx].bar} h-full transition-all duration-200`}
-          />
+            className={`${RSS_COLORS[idx].bar} h-full flex items-center justify-center text-xs font-mono font-semibold overflow-hidden transition-all duration-200`}
+          >
+            {item.varianceSharePct >= 18 ? `${Math.round(item.varianceSharePct)}%` : ''}
+          </div>
         ))}
       </div>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600 dark:text-slate-300">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs sm:text-sm">
         {shares.map((item, idx) => (
-          <div key={item.id} className="inline-flex items-center gap-1.5 font-mono tabular-nums">
-            <span className={`w-2 h-2 rounded-full ${RSS_COLORS[idx].dot}`} aria-hidden="true" />
-            <span className="font-sans text-slate-600 dark:text-slate-400">{item.label}:</span>
-            <span className="font-semibold text-slate-900 dark:text-slate-100">
+          <div
+            key={item.id}
+            className="flex items-center justify-between sm:justify-start gap-2 rounded-md bg-white dark:bg-slate-900/80 border border-slate-200/70 dark:border-slate-800 px-2.5 py-1.5"
+          >
+            <span className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-400">
+              <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${RSS_COLORS[idx].dot}`} aria-hidden="true" />
+              <span>{item.label}</span>
+            </span>
+            <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
               {formatMetrologyNumber(item.varianceSharePct, 1)}%
             </span>
           </div>
@@ -529,10 +448,10 @@ export const VswrPowerAndWaveDiagram: React.FC<VswrPowerAndWaveDiagramProps> = (
 }) => {
   const waveGeometry = useMemo(() => {
     const pts = sampleStandingWaveEnvelope(gamma, 96);
-    const x0 = 54;
-    const width = 620;
-    const yBottom = 104;
-    const yTop = 20;
+    const x0 = 46;
+    const width = 328;
+    const yBottom = 140;
+    const yTop = 24;
     const height = yBottom - yTop;
 
     const linePts = pts.map((p, i) => {
@@ -555,23 +474,21 @@ export const VswrPowerAndWaveDiagram: React.FC<VswrPowerAndWaveDiagramProps> = (
 
   return (
     <div className="space-y-4 pb-5 border-b border-slate-200 dark:border-slate-800">
-      {/* Power Split Bar */}
-      <div className="rounded-lg border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-[#080C14] p-3.5 space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <span className="font-medium text-slate-700 dark:text-slate-300">
-            Баланс мощности в фидерном тракте
+      {/* Bold Power Split Bar */}
+      <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-[#080C14] p-4 space-y-2.5">
+        <div className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+          Баланс мощности в фидерном тракте
+        </div>
+        <div className="flex items-center justify-between text-xs sm:text-sm font-mono tabular-nums font-semibold">
+          <span className="text-emerald-700 dark:text-emerald-400">
+            Прошедшая: {formatMetrologyNumber(transmittedPct, 2)}%
           </span>
-          <div className="flex items-center gap-4 font-mono tabular-nums">
-            <span className="text-emerald-700 dark:text-emerald-400">
-              Прошедшая: {formatMetrologyNumber(transmittedPct, 2)}%
-            </span>
-            <span className="text-rose-700 dark:text-rose-400">
-              Отражённая: {formatMetrologyNumber(reflectedPct, 2)}%
-            </span>
-          </div>
+          <span className="text-rose-700 dark:text-rose-400">
+            Отражённая: {formatMetrologyNumber(reflectedPct, 2)}%
+          </span>
         </div>
         <div
-          className="w-full h-3.5 rounded-full overflow-hidden flex bg-slate-200 dark:bg-slate-800"
+          className="w-full h-6 rounded-lg overflow-hidden flex bg-slate-200 dark:bg-slate-800"
           role="img"
           aria-label={`Прошедшая мощность ${formatMetrologyNumber(transmittedPct, 2)}%, отражённая ${formatMetrologyNumber(reflectedPct, 2)}%`}
         >
@@ -586,63 +503,60 @@ export const VswrPowerAndWaveDiagram: React.FC<VswrPowerAndWaveDiagramProps> = (
         </div>
       </div>
 
-      {/* Standing Wave Voltage Envelope */}
-      <div className="rounded-lg border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-[#080C14] p-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400 mb-2">
-          <span className="font-medium text-slate-700 dark:text-slate-300">
-            Огибающая стоячей волны напряжения |U(z)| вдоль линии (длина 1 λ)
+      {/* Tall Standing Wave Voltage Envelope (420x172 viewBox -> crisp on 360px phone) */}
+      <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-[#080C14] p-4 space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+            Стоячая волна напряжения |U(z)| вдоль линии
           </span>
-          <span className="font-mono tabular-nums">
+          <span className="text-xs sm:text-sm font-mono tabular-nums font-semibold text-blue-700 dark:text-sky-400">
             U_max / U_min = {formatMetrologyNumber(vswr, 2)}
           </span>
         </div>
 
         <svg
-          viewBox="0 0 740 126"
-          className="w-full h-auto block"
+          viewBox="0 0 420 172"
+          className="w-full h-44 sm:h-48 block"
           role="img"
           aria-label={`Огибающая стоячей волны при КСВН ${formatMetrologyNumber(vswr, 2)}`}
         >
           {/* Baseline */}
           <line
-            x1="54"
+            x1="46"
             y1={waveGeometry.yBottom}
-            x2="674"
+            x2="374"
             y2={waveGeometry.yBottom}
             className="stroke-slate-300 dark:stroke-slate-700"
-            strokeWidth="1"
+            strokeWidth="1.25"
           />
           {/* Vmax and Vmin reference levels */}
           <line
-            x1="54"
+            x1="46"
             y1={waveGeometry.yMax}
-            x2="674"
+            x2="374"
             y2={waveGeometry.yMax}
-            className="stroke-blue-600/35 dark:stroke-sky-400/35"
-            strokeWidth="1"
+            className="stroke-blue-600/40 dark:stroke-sky-400/40"
+            strokeWidth="1.25"
             strokeDasharray="4 3"
           />
           <line
-            x1="54"
+            x1="46"
             y1={waveGeometry.yMin}
-            x2="674"
+            x2="374"
             y2={waveGeometry.yMin}
-            className="stroke-amber-600/60 dark:stroke-amber-400/60"
-            strokeWidth="1.2"
-            strokeDasharray="4 3"
+            className="stroke-amber-600/80 dark:stroke-amber-400/80"
+            strokeWidth="1.6"
+            strokeDasharray="5 4"
           />
 
           {/* Shaded area under envelope */}
-          <path
-            d={waveGeometry.areaD}
-            className="fill-blue-600/10 dark:fill-sky-400/10"
-          />
+          <path d={waveGeometry.areaD} className="fill-blue-600/12 dark:fill-sky-400/14" />
           {/* Envelope curve */}
           <path
             d={waveGeometry.pathD}
             fill="none"
             className="stroke-blue-700 dark:stroke-sky-400"
-            strokeWidth="2.3"
+            strokeWidth="3.2"
           />
 
           {/* Distance ticks along line */}
@@ -653,21 +567,22 @@ export const VswrPowerAndWaveDiagram: React.FC<VswrPowerAndWaveDiagramProps> = (
             { frac: 0.75, label: '3λ/4' },
             { frac: 1, label: 'λ' },
           ].map((t) => {
-            const x = 54 + t.frac * 620;
+            const x = 46 + t.frac * 328;
             return (
               <g key={t.label}>
                 <line
                   x1={x}
                   y1={waveGeometry.yBottom}
                   x2={x}
-                  y2={waveGeometry.yBottom + 5}
+                  y2={waveGeometry.yBottom + 6}
                   className="stroke-slate-400 dark:stroke-slate-600"
+                  strokeWidth="1.25"
                 />
                 <text
                   x={x}
-                  y="121"
+                  y="163"
                   textAnchor="middle"
-                  className="fill-slate-500 dark:fill-slate-400 text-[10.5px] font-mono"
+                  className="fill-slate-600 dark:fill-slate-300 text-[13px] font-mono"
                 >
                   {t.label}
                 </text>
@@ -676,20 +591,23 @@ export const VswrPowerAndWaveDiagram: React.FC<VswrPowerAndWaveDiagramProps> = (
           })}
 
           <text
-            x="46"
+            x="40"
             y={waveGeometry.yMax + 4}
             textAnchor="end"
-            className="fill-blue-700 dark:fill-sky-400 text-[10.5px] font-mono"
+            className="fill-blue-700 dark:fill-sky-400 text-[12px] font-mono font-semibold"
           >
-            U_max
+            Umax
           </text>
           <text
-            x="682"
-            y={Math.min(waveGeometry.yBottom - 2, Math.max(waveGeometry.yMax + 14, waveGeometry.yMin + 4))}
+            x="380"
+            y={Math.min(
+              waveGeometry.yBottom - 4,
+              Math.max(waveGeometry.yMax + 18, waveGeometry.yMin + 4)
+            )}
             textAnchor="start"
-            className="fill-amber-700 dark:fill-amber-400 text-[10.5px] font-mono"
+            className="fill-amber-700 dark:fill-amber-400 text-[12px] font-mono font-semibold"
           >
-            U_min
+            Umin
           </text>
         </svg>
       </div>
@@ -698,7 +616,7 @@ export const VswrPowerAndWaveDiagram: React.FC<VswrPowerAndWaveDiagramProps> = (
 };
 
 /* ==========================================================================
-   5. EMC Electric Field Strength Scale (dBµV/m)
+   5. EMC Electric Field Strength Scale (dBµV/m) — Bold HTML Gauge & Landmarks
    ========================================================================== */
 
 interface EmcFieldStrengthDiagramProps {
@@ -717,89 +635,79 @@ export const EmcFieldStrengthDiagram: React.FC<EmcFieldStrengthDiagramProps> = (
   fieldStrengthDbuvPerM,
   fieldStrengthVPerM,
 }) => {
-  const minVal = 0;
-  const maxVal = 160;
-  const toX = (v: number) => 22 + ((Math.max(minVal, Math.min(maxVal, v)) - minVal) / (maxVal - minVal)) * 756;
-  const pointerX = toX(fieldStrengthDbuvPerM);
+  const pointerPct = Math.max(0, Math.min(100, (fieldStrengthDbuvPerM / 160) * 100));
   const status = useMemo(() => classifyEmcFieldLevel(fieldStrengthDbuvPerM), [fieldStrengthDbuvPerM]);
   const vPerMFmt = formatMetricWithPrefix(fieldStrengthVPerM, 'В/м');
 
   return (
-    <div className="rounded-lg border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-[#080C14] p-4 space-y-2">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-        <span className="font-medium text-slate-700 dark:text-slate-300">
-          Шкала напряжённости поля E и пороги ЭМС (0 … 160 дБмкВ/м)
+    <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-[#080C14] p-4 sm:p-5 space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
+        <span className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+          Шкала напряжённости поля E и пороги ЭМС
         </span>
-        <span className={`font-medium ${EMC_TONE_CLASSES[status.tone]}`}>
+        <span className={`text-xs sm:text-sm font-medium ${EMC_TONE_CLASSES[status.tone]}`}>
           {status.label}
         </span>
       </div>
 
-      <svg
-        viewBox="0 0 800 96"
-        className="w-full h-auto block"
-        role="img"
-        aria-label={`Напряжённость поля ${formatMetrologyNumber(fieldStrengthDbuvPerM, 1)} дБмкВ/м (${vPerMFmt.formatted} ${vPerMFmt.unit})`}
-      >
-        {/* Zone bands */}
-        <rect x={toX(0)} y="34" width={toX(47) - toX(0)} height="10" rx="5" className="fill-emerald-500/30 dark:fill-emerald-500/25" />
-        <rect x={toX(47)} y="34" width={toX(80) - toX(47)} height="10" className="fill-blue-600/25 dark:fill-sky-400/25" />
-        <rect x={toX(80)} y="34" width={toX(129.5) - toX(80)} height="10" className="fill-amber-500/35 dark:fill-amber-400/30" />
-        <rect x={toX(129.5)} y="34" width={toX(160) - toX(129.5)} height="10" rx="5" className="fill-rose-500/35 dark:fill-rose-500/35" />
+      {/* Bold HTML Gauge Track */}
+      <div className="space-y-2 pt-1">
+        <div
+          className="relative h-5 rounded-full bg-slate-200 dark:bg-slate-800"
+          role="img"
+          aria-label={`Напряжённость поля ${formatMetrologyNumber(fieldStrengthDbuvPerM, 1)} дБмкВ/м (${vPerMFmt.formatted} ${vPerMFmt.unit})`}
+        >
+          <div className="absolute inset-0 rounded-full overflow-hidden flex">
+            <div style={{ width: '29.38%' }} className="bg-emerald-500/35 dark:bg-emerald-500/25 h-full" />
+            <div style={{ width: '20.62%' }} className="bg-blue-600/30 dark:bg-sky-400/25 h-full" />
+            <div style={{ width: '30.94%' }} className="bg-amber-500/40 dark:bg-amber-400/30 h-full" />
+            <div style={{ width: '19.06%' }} className="bg-rose-500/40 dark:bg-rose-500/35 h-full" />
+          </div>
+          <div
+            style={{ width: `${Math.max(2, pointerPct)}%` }}
+            className="absolute left-0 top-1 bottom-1 rounded-full bg-blue-700 dark:bg-sky-400 transition-all duration-200"
+          />
+          <div
+            style={{ left: `${pointerPct}%` }}
+            className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-blue-700 dark:bg-sky-400 border-[3px] border-white dark:border-slate-900 shadow-md transition-all duration-200"
+          />
+        </div>
 
-        {/* Active bar */}
-        <rect
-          x={toX(0)}
-          y="36"
-          width={Math.max(4, pointerX - toX(0))}
-          height="6"
-          rx="3"
-          className="fill-blue-700 dark:fill-sky-400"
-        />
+        <div className="flex items-center justify-between text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
+          <span>0</span>
+          <span>40</span>
+          <span>80</span>
+          <span>120</span>
+          <span>160 дБмкВ/м</span>
+        </div>
+      </div>
 
-        {/* EMC landmarks */}
-        {EMC_FIELD_LANDMARKS.map((lm, idx) => {
-          const x = toX(lm.dbuvPerM);
-          const top = idx % 2 === 0;
+      {/* Readable EMC Threshold Reference Grid */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+        {EMC_FIELD_LANDMARKS.map((lm) => {
+          const exceeded = fieldStrengthDbuvPerM >= lm.dbuvPerM;
           return (
-            <g key={lm.label}>
-              <line
-                x1={x}
-                y1={top ? 24 : 30}
-                x2={x}
-                y2="52"
-                className="stroke-slate-400/70 dark:stroke-slate-600"
-                strokeWidth="1"
-              />
-              <text
-                x={x}
-                y={top ? 17 : 86}
-                textAnchor="middle"
-                className="fill-slate-600 dark:fill-slate-300 text-[10.5px] font-sans"
-              >
-                {lm.label}
-              </text>
-              <text
-                x={x}
-                y="67"
-                textAnchor="middle"
-                className="fill-slate-500 dark:fill-slate-400 text-[10px] font-mono"
-              >
-                {lm.dbuvPerM.toFixed(0)}
-              </text>
-            </g>
+            <div
+              key={lm.label}
+              className={`rounded-lg border px-3 py-2 text-xs ${
+                exceeded
+                  ? 'border-blue-500/60 dark:border-sky-500/60 bg-blue-50/70 dark:bg-sky-950/40'
+                  : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-1">
+                <span className="font-semibold text-slate-900 dark:text-slate-100">{lm.label}</span>
+                <span className="font-mono tabular-nums text-slate-600 dark:text-slate-300">
+                  {lm.dbuvPerM.toFixed(0)} дБ
+                </span>
+              </div>
+              <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                {lm.detail}
+              </div>
+            </div>
           );
         })}
-
-        {/* Active pointer */}
-        <circle
-          cx={pointerX}
-          cy="39"
-          r="6.5"
-          className="fill-blue-700 dark:fill-sky-400 stroke-white dark:stroke-slate-900"
-          strokeWidth="2.5"
-        />
-      </svg>
+      </div>
     </div>
   );
 };
@@ -827,35 +735,34 @@ export const PulsePowerGapDiagram: React.FC<PulsePowerGapDiagramProps> = ({
 }) => {
   const peakFmt = formatMetricWithPrefix(peakPowerW, 'Вт');
   const avgFmt = formatMetricWithPrefix(avgPowerW, 'Вт');
-  // Map dBm on a shared dynamic bar (-60..+80 dBm) so relative drop is visually clear
   const minDb = Math.min(-20, Math.floor((avgPowerDbm - 10) / 10) * 10);
   const maxDb = Math.max(peakPowerDbm + 5, minDb + 40);
   const span = Math.max(10, maxDb - minDb);
-  const peakPct = Math.max(6, Math.min(100, ((peakPowerDbm - minDb) / span) * 100));
-  const avgPct = Math.max(4, Math.min(100, ((avgPowerDbm - minDb) / span) * 100));
+  const peakPct = Math.max(8, Math.min(100, ((peakPowerDbm - minDb) / span) * 100));
+  const avgPct = Math.max(5, Math.min(100, ((avgPowerDbm - minDb) / span) * 100));
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pb-5 border-b border-slate-200 dark:border-slate-800">
       {/* Logarithmic Peak vs Avg Comparison */}
-      <div className="rounded-lg border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-[#080C14] p-3.5 space-y-2.5">
-        <div className="flex items-center justify-between text-xs">
-          <span className="font-medium text-slate-700 dark:text-slate-300">
+      <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-[#080C14] p-4 space-y-3">
+        <div className="flex items-center justify-between text-xs sm:text-sm">
+          <span className="font-semibold text-slate-800 dark:text-slate-100">
             Пиковая и средняя мощность
           </span>
-          <span className="font-mono tabular-nums text-amber-700 dark:text-amber-400">
+          <span className="font-mono tabular-nums font-semibold text-amber-700 dark:text-amber-400">
             Δ = {formatSignedDb(dutyCycleDb, 2)} дБ
           </span>
         </div>
 
-        <div className="space-y-2">
+        <div className="space-y-3">
           <div>
-            <div className="flex justify-between text-[11px] font-mono tabular-nums mb-1">
-              <span className="font-sans text-slate-600 dark:text-slate-400">Пиковая P_пик</span>
-              <span className="text-slate-900 dark:text-slate-100">
+            <div className="flex justify-between text-xs font-mono tabular-nums mb-1.5">
+              <span className="font-sans text-slate-600 dark:text-slate-300">Пиковая P_пик</span>
+              <span className="font-semibold text-slate-900 dark:text-slate-100">
                 {formatSignedDb(peakPowerDbm, 1)} дБм ({peakFmt.formatted} {peakFmt.unit})
               </span>
             </div>
-            <div className="w-full h-2.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+            <div className="w-full h-4 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
               <div
                 style={{ width: `${peakPct}%` }}
                 className="h-full rounded-full bg-blue-700 dark:bg-sky-400 transition-all duration-200"
@@ -864,13 +771,13 @@ export const PulsePowerGapDiagram: React.FC<PulsePowerGapDiagramProps> = ({
           </div>
 
           <div>
-            <div className="flex justify-between text-[11px] font-mono tabular-nums mb-1">
-              <span className="font-sans text-slate-600 dark:text-slate-400">Средняя P_ср</span>
-              <span className="text-slate-900 dark:text-slate-100">
+            <div className="flex justify-between text-xs font-mono tabular-nums mb-1.5">
+              <span className="font-sans text-slate-600 dark:text-slate-300">Средняя P_ср</span>
+              <span className="font-semibold text-slate-900 dark:text-slate-100">
                 {formatSignedDb(avgPowerDbm, 1)} дБм ({avgFmt.formatted} {avgFmt.unit})
               </span>
             </div>
-            <div className="w-full h-2.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+            <div className="w-full h-4 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
               <div
                 style={{ width: `${avgPct}%` }}
                 className="h-full rounded-full bg-emerald-600 dark:bg-emerald-400 transition-all duration-200"
@@ -881,28 +788,28 @@ export const PulsePowerGapDiagram: React.FC<PulsePowerGapDiagramProps> = ({
       </div>
 
       {/* Duty Cycle Active vs Pause Time Split */}
-      <div className="rounded-lg border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-[#080C14] p-3.5 flex flex-col justify-between space-y-2.5">
-        <div className="flex items-center justify-between text-xs">
-          <span className="font-medium text-slate-700 dark:text-slate-300">
+      <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-[#080C14] p-4 flex flex-col justify-between space-y-3">
+        <div className="flex items-center justify-between text-xs sm:text-sm">
+          <span className="font-semibold text-slate-800 dark:text-slate-100">
             Доля излучения в периоде T
           </span>
-          <span className="font-mono tabular-nums text-blue-700 dark:text-sky-400">
+          <span className="font-mono tabular-nums font-semibold text-blue-700 dark:text-sky-400">
             D = {formatMetrologyNumber(dutyCyclePct, 2)}%
           </span>
         </div>
 
-        <div className="space-y-2">
+        <div className="space-y-2.5">
           <div
-            className="w-full h-5 rounded-md overflow-hidden flex border border-slate-200 dark:border-slate-700 bg-slate-200/70 dark:bg-slate-800"
+            className="w-full h-7 rounded-lg overflow-hidden flex border border-slate-200 dark:border-slate-700 bg-slate-200/70 dark:bg-slate-800"
             role="img"
             aria-label={`Импульс занимает ${formatMetrologyNumber(dutyCyclePct, 2)}% периода, пауза ${formatMetrologyNumber(100 - dutyCyclePct, 2)}%`}
           >
             <div
-              style={{ width: `${Math.max(1.5, Math.min(100, dutyCyclePct))}%` }}
+              style={{ width: `${Math.max(2, Math.min(100, dutyCyclePct))}%` }}
               className="bg-blue-700 dark:bg-sky-400 h-full transition-all duration-200"
             />
           </div>
-          <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+          <div className="flex items-center justify-between text-xs font-mono tabular-nums text-slate-600 dark:text-slate-300">
             <span>Импульс τ: {formatMetrologyNumber(dutyCyclePct, 2)}%</span>
             <span>Пауза: {formatMetrologyNumber(Math.max(0, 100 - dutyCyclePct), 2)}%</span>
           </div>

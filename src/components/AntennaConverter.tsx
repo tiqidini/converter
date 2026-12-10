@@ -158,15 +158,15 @@ export const AntennaConverter: React.FC<AntennaConverterProps> = ({ onSaveEntry 
     triggerSaved();
   };
 
-  // Generate SVG VSWR curve (VSWR 1.04 .. 5.0 -> RL 0..36 dB)
+  // Generate SVG VSWR curve (compact 420x218 viewBox for crisp mobile + desktop rendering)
   const vswrCurvePath = useMemo(() => {
     const pts: string[] = [];
     for (let i = 0; i <= 72; i++) {
       const v = 1.04 + (i / 72) * 3.96; // 1.04 to 5.0
       const g = (v - 1) / (v + 1);
       const rl = Math.min(36, -20 * Math.log10(g));
-      const x = 52 + ((v - 1) / 4) * 684;
-      const y = 178 - (rl / 36) * 150;
+      const x = 52 + ((v - 1) / 4) * 348;
+      const y = 184 - (rl / 36) * 160;
       pts.push(`${i === 0 ? 'M' : 'L'} ${x.toFixed(1)} ${y.toFixed(1)}`);
     }
     return pts.join(' ');
@@ -177,8 +177,8 @@ export const AntennaConverter: React.FC<AntennaConverterProps> = ({ onSaveEntry 
     const clampedV = Math.max(1.04, Math.min(5.0, vswrResult.vswr));
     const clampedRl = Math.max(0, Math.min(36, vswrResult.returnLossDb));
     return {
-      x: 52 + ((clampedV - 1) / 4) * 684,
-      y: 178 - (clampedRl / 36) * 150,
+      x: 52 + ((clampedV - 1) / 4) * 348,
+      y: 184 - (clampedRl / 36) * 160,
     };
   }, [vswrResult]);
 
@@ -224,7 +224,7 @@ export const AntennaConverter: React.FC<AntennaConverterProps> = ({ onSaveEntry 
         <div
           role="tablist"
           aria-label="Разделы антенных расчётов"
-          className="inline-flex items-center gap-1 p-1 rounded-lg bg-slate-200/70 dark:bg-slate-800/90 self-start"
+          className="flex flex-wrap sm:inline-flex items-center gap-1 p-1 rounded-lg bg-slate-200/70 dark:bg-slate-800/90 w-full sm:w-auto"
         >
           {(
             [
@@ -239,7 +239,7 @@ export const AntennaConverter: React.FC<AntennaConverterProps> = ({ onSaveEntry 
               role="tab"
               aria-selected={subTab === t.id}
               onClick={() => setSubTab(t.id)}
-              className={`px-3.5 py-2 text-xs sm:text-sm font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`flex-1 sm:flex-initial px-3 py-2 text-xs sm:text-sm font-medium rounded-md transition-colors text-center cursor-pointer ${
                 subTab === t.id
                   ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-sky-400 shadow-xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
@@ -399,105 +399,109 @@ export const AntennaConverter: React.FC<AntennaConverterProps> = ({ onSaveEntry 
 
                 {/* SVG Return Loss vs VSWR Precision Curve */}
                 <div className="pb-5 border-b border-slate-200 dark:border-slate-800">
-                  <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-3">
-                    <span>Характеристика обратных потерь RL (дБ) от КСВН</span>
-                    <span className="font-mono tabular-nums">
-                      Точка: КСВН {formatMetrologyNumber(vswrResult.vswr, 2)} · RL{' '}
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-slate-600 dark:text-slate-300 mb-3">
+                    <span className="font-semibold text-slate-800 dark:text-slate-100">
+                      Характеристика обратных потерь RL (дБ) от КСВН
+                    </span>
+                    <span className="font-mono tabular-nums text-blue-700 dark:text-sky-400 font-semibold">
+                      КСВН {formatMetrologyNumber(vswrResult.vswr, 2)} · RL{' '}
                       {formatMetrologyNumber(vswrResult.returnLossDb, 2)} дБ
                     </span>
                   </div>
-                  <svg
-                    viewBox="0 0 760 206"
-                    className="w-full h-auto block cursor-crosshair"
-                    role="img"
-                    aria-label="График зависимости обратных потерь от КСВН"
-                  >
-                    {/* Horizontal Grid Lines (0, 10, 20, 30 dB) */}
-                    {[0, 10, 20, 30].map((db) => {
-                      const y = 178 - (db / 36) * 150;
-                      return (
-                        <g key={db}>
+                  <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-[#080C14] p-3">
+                    <svg
+                      viewBox="0 0 420 218"
+                      className="w-full h-52 sm:h-56 block cursor-crosshair"
+                      role="img"
+                      aria-label="График зависимости обратных потерь от КСВН"
+                    >
+                      {/* Horizontal Grid Lines (0, 10, 20, 30 dB) */}
+                      {[0, 10, 20, 30].map((db) => {
+                        const y = 184 - (db / 36) * 160;
+                        return (
+                          <g key={db}>
+                            <line
+                              x1="52"
+                              y1={y}
+                              x2="400"
+                              y2={y}
+                              className="stroke-slate-200 dark:stroke-slate-800"
+                              strokeWidth="1.2"
+                            />
+                            <text
+                              x="44"
+                              y={y + 4}
+                              textAnchor="end"
+                              className="fill-slate-600 dark:fill-slate-300 text-[12px] font-mono"
+                            >
+                              {db} дБ
+                            </text>
+                          </g>
+                        );
+                      })}
+                      {/* Vertical Grid Lines (VSWR 1, 2, 3, 4, 5) */}
+                      {[1, 2, 3, 4, 5].map((v) => {
+                        const x = 52 + ((v - 1) / 4) * 348;
+                        return (
+                          <g key={v}>
+                            <line
+                              x1={x}
+                              y1="20"
+                              x2={x}
+                              y2="184"
+                              className="stroke-slate-200 dark:stroke-slate-800"
+                              strokeWidth="1.2"
+                            />
+                            <text
+                              x={x}
+                              y="206"
+                              textAnchor="middle"
+                              className="fill-slate-600 dark:fill-slate-300 text-[12px] font-mono"
+                            >
+                              {v},0
+                            </text>
+                          </g>
+                        );
+                      })}
+                      {/* Curve */}
+                      <path
+                        d={vswrCurvePath}
+                        fill="none"
+                        className="stroke-blue-700 dark:stroke-sky-400"
+                        strokeWidth="3"
+                      />
+                      {/* Active crosshair */}
+                      {vswrDotCoords && (
+                        <g>
+                          <line
+                            x1={vswrDotCoords.x}
+                            y1="20"
+                            x2={vswrDotCoords.x}
+                            y2="184"
+                            className="stroke-blue-600/55 dark:stroke-sky-400/55"
+                            strokeWidth="1.25"
+                            strokeDasharray="4 3"
+                          />
                           <line
                             x1="52"
-                            y1={y}
-                            x2="736"
-                            y2={y}
-                            className="stroke-slate-200 dark:stroke-slate-800"
-                            strokeWidth="1"
+                            y1={vswrDotCoords.y}
+                            x2="400"
+                            y2={vswrDotCoords.y}
+                            className="stroke-blue-600/55 dark:stroke-sky-400/55"
+                            strokeWidth="1.25"
+                            strokeDasharray="4 3"
                           />
-                          <text
-                            x="44"
-                            y={y + 4}
-                            textAnchor="end"
-                            className="fill-slate-500 dark:fill-slate-400 text-[11px] font-mono"
-                          >
-                            {db} дБ
-                          </text>
-                        </g>
-                      );
-                    })}
-                    {/* Vertical Grid Lines (VSWR 1, 2, 3, 4, 5) */}
-                    {[1, 2, 3, 4, 5].map((v) => {
-                      const x = 52 + ((v - 1) / 4) * 684;
-                      return (
-                        <g key={v}>
-                          <line
-                            x1={x}
-                            y1="22"
-                            x2={x}
-                            y2="178"
-                            className="stroke-slate-200 dark:stroke-slate-800"
-                            strokeWidth="1"
+                          <circle
+                            cx={vswrDotCoords.x}
+                            cy={vswrDotCoords.y}
+                            r="6.5"
+                            className="fill-blue-700 dark:fill-sky-400 stroke-white dark:stroke-slate-900"
+                            strokeWidth="2.5"
                           />
-                          <text
-                            x={x}
-                            y="196"
-                            textAnchor="middle"
-                            className="fill-slate-500 dark:fill-slate-400 text-[11px] font-mono"
-                          >
-                            {v},0
-                          </text>
                         </g>
-                      );
-                    })}
-                    {/* Curve */}
-                    <path
-                      d={vswrCurvePath}
-                      fill="none"
-                      className="stroke-blue-700 dark:stroke-sky-400"
-                      strokeWidth="2.4"
-                    />
-                    {/* Active crosshair */}
-                    {vswrDotCoords && (
-                      <g>
-                        <line
-                          x1={vswrDotCoords.x}
-                          y1="22"
-                          x2={vswrDotCoords.x}
-                          y2="178"
-                          className="stroke-blue-600/45 dark:stroke-sky-400/45"
-                          strokeWidth="1"
-                          strokeDasharray="3 3"
-                        />
-                        <line
-                          x1="52"
-                          y1={vswrDotCoords.y}
-                          x2="736"
-                          y2={vswrDotCoords.y}
-                          className="stroke-blue-600/45 dark:stroke-sky-400/45"
-                          strokeWidth="1"
-                          strokeDasharray="3 3"
-                        />
-                        <circle
-                          cx={vswrDotCoords.x}
-                          cy={vswrDotCoords.y}
-                          r="5.5"
-                          className="fill-blue-700 dark:fill-sky-400 stroke-white dark:stroke-slate-900"
-                          strokeWidth="2"
-                        />
-                      </g>
-                    )}
-                  </svg>
+                      )}
+                    </svg>
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 divide-y md:divide-y-0 divide-slate-100 dark:divide-slate-800">
@@ -756,63 +760,86 @@ export const AntennaConverter: React.FC<AntennaConverterProps> = ({ onSaveEntry 
 
                 {/* Link Budget Profile SVG */}
                 <div className="pb-5 border-b border-slate-200 dark:border-slate-800">
-                  <div className="text-xs text-slate-500 dark:text-slate-400 mb-3">
+                  <div className="text-sm font-semibold text-slate-800 dark:text-slate-100 mb-3">
                     Профиль уровня сигнала по радиолинии (дБм)
                   </div>
-                  <svg viewBox="0 0 560 150" className="w-full h-36" role="img" aria-label="Диаграмма бюджета радиолинии">
-                    {(() => {
-                      const vals = waterfallSteps.map((s) => s.val);
-                      const maxV = Math.max(...vals, 10);
-                      const minV = Math.min(...vals, -100);
-                      const span = Math.max(10, maxV - minV);
-                      const coords = waterfallSteps.map((s, idx) => {
-                        const x = 42 + (idx / (waterfallSteps.length - 1)) * 476;
-                        const y = 26 + ((maxV - s.val) / span) * 86;
-                        return { ...s, x, y };
-                      });
-                      const pathD = coords
-                        .map((c, idx) => `${idx === 0 ? 'M' : 'L'} ${c.x.toFixed(1)} ${c.y.toFixed(1)}`)
-                        .join(' ');
-                      return (
-                        <>
-                          <line x1="30" y1="118" x2="530" y2="118" className="stroke-slate-200 dark:stroke-slate-800" />
-                          <path
-                            d={pathD}
-                            fill="none"
-                            className="stroke-blue-700 dark:stroke-sky-400"
-                            strokeWidth="2.25"
-                          />
-                          {coords.map((c) => (
-                            <g key={c.label}>
-                              <circle
-                                cx={c.x}
-                                cy={c.y}
-                                r="4.5"
-                                className="fill-blue-700 dark:fill-sky-400 stroke-white dark:stroke-slate-900"
-                                strokeWidth="2"
-                              />
-                              <text
-                                x={c.x}
-                                y={c.y - 10}
-                                textAnchor="middle"
-                                className="fill-slate-800 dark:fill-slate-200 text-[10px] font-mono font-medium"
-                              >
-                                {formatSignedDb(c.val, 1)}
-                              </text>
-                              <text
-                                x={c.x}
-                                y="138"
-                                textAnchor="middle"
-                                className="fill-slate-500 dark:fill-slate-400 text-[10px] font-mono"
-                              >
-                                {c.label}
-                              </text>
-                            </g>
-                          ))}
-                        </>
-                      );
-                    })()}
-                  </svg>
+                  <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-[#080C14] p-3">
+                    <svg
+                      viewBox="0 0 420 196"
+                      className="w-full h-48 sm:h-52 block"
+                      role="img"
+                      aria-label="Диаграмма бюджета радиолинии"
+                    >
+                      {(() => {
+                        const vals = waterfallSteps.map((s) => s.val);
+                        const maxV = Math.max(...vals, 10);
+                        const minV = Math.min(...vals, -100);
+                        const span = Math.max(10, maxV - minV);
+                        const coords = waterfallSteps.map((s, idx) => {
+                          const x = 34 + (idx / (waterfallSteps.length - 1)) * 352;
+                          const y = 34 + ((maxV - s.val) / span) * 116;
+                          return { ...s, x, y };
+                        });
+                        const pathD = coords
+                          .map((c, idx) => `${idx === 0 ? 'M' : 'L'} ${c.x.toFixed(1)} ${c.y.toFixed(1)}`)
+                          .join(' ');
+                        return (
+                          <>
+                            <line
+                              x1="20"
+                              y1="162"
+                              x2="400"
+                              y2="162"
+                              className="stroke-slate-300 dark:stroke-slate-700"
+                              strokeWidth="1.2"
+                            />
+                            <path
+                              d={pathD}
+                              fill="none"
+                              className="stroke-blue-700 dark:stroke-sky-400"
+                              strokeWidth="3"
+                            />
+                            {coords.map((c) => (
+                              <g key={c.label}>
+                                <line
+                                  x1={c.x}
+                                  y1={c.y}
+                                  x2={c.x}
+                                  y2="162"
+                                  className="stroke-slate-300/70 dark:stroke-slate-700/70"
+                                  strokeWidth="1"
+                                  strokeDasharray="3 3"
+                                />
+                                <circle
+                                  cx={c.x}
+                                  cy={c.y}
+                                  r="5.5"
+                                  className="fill-blue-700 dark:fill-sky-400 stroke-white dark:stroke-slate-900"
+                                  strokeWidth="2.2"
+                                />
+                                <text
+                                  x={c.x}
+                                  y={c.y - 12}
+                                  textAnchor="middle"
+                                  className="fill-slate-800 dark:fill-slate-100 text-[11.5px] font-mono font-semibold"
+                                >
+                                  {formatSignedDb(c.val, 1)}
+                                </text>
+                                <text
+                                  x={c.x}
+                                  y="182"
+                                  textAnchor="middle"
+                                  className="fill-slate-600 dark:fill-slate-300 text-[11.5px] font-mono"
+                                >
+                                  {c.label}
+                                </text>
+                              </g>
+                            ))}
+                          </>
+                        );
+                      })()}
+                    </svg>
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6">

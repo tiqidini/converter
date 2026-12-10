@@ -103,40 +103,39 @@ export const PulseConverter: React.FC<PulseConverterProps> = ({ onSaveEntry }) =
     window.setTimeout(() => setJustSaved(false), 1800);
   };
 
-  // Oscilloscope SVG geometry (2 periods shown across x=48..724)
+  // Oscilloscope SVG geometry (compact 440x214 viewBox -> large & sharp on 360px phones)
   const oscPaths = useMemo(() => {
-    const duty = pulseResult ? Math.max(0.04, Math.min(0.92, pulseResult.dutyCycleRatio)) : 0.15;
-    const periodPx = 310;
+    const duty = pulseResult ? Math.max(0.05, Math.min(0.92, pulseResult.dutyCycleRatio)) : 0.15;
+    const periodPx = 164;
     const pulsePx = periodPx * duty;
-    const edgePx = Math.max(3, Math.min(20, pulsePx * 0.14));
-    const yBase = 160;
-    const yTop = 38;
+    const edgePx = Math.max(2.5, Math.min(12, pulsePx * 0.14));
+    const yBase = 166;
+    const yTop = 42;
     const yMid = (yBase + yTop) / 2;
 
     const buildPulsePeriod = (startX: number) => {
-      const x1 = startX + 24;
+      const x1 = startX + 14;
       const x2 = x1 + edgePx;
       const x3 = x1 + pulsePx - edgePx;
       const x4 = x1 + pulsePx;
       return `L ${x1} ${yBase} L ${x2} ${yTop} L ${x3} ${yTop} L ${x4} ${yBase}`;
     };
 
-    const envelopePath = `M 48 ${yBase} ${buildPulsePeriod(48)} ${buildPulsePeriod(48 + periodPx)} L 724 ${yBase}`;
+    const envelopePath = `M 42 ${yBase} ${buildPulsePeriod(42)} ${buildPulsePeriod(42 + periodPx)} L 390 ${yBase}`;
 
     // RF modulated sine fill inside pulses when signalType === 'rf'
     const rfPaths: string[] = [];
     if (signalType === 'rf') {
-      [48, 48 + periodPx].forEach((startX) => {
-        const xStart = startX + 24;
+      [42, 42 + periodPx].forEach((startX) => {
+        const xStart = startX + 14;
         const xEnd = xStart + pulsePx;
         const pts: string[] = [];
-        const steps = Math.max(50, Math.round(pulsePx * 1.6));
-        const cycles = Math.max(5, Math.round(pulsePx / 10));
+        const steps = Math.max(48, Math.round(pulsePx * 2));
+        const cycles = Math.max(5, Math.round(pulsePx / 7));
         for (let i = 0; i <= steps; i++) {
           const t = i / steps;
           const x = xStart + t * (xEnd - xStart);
-          const env =
-            t < 0.08 ? t / 0.08 : t > 0.92 ? (1 - t) / 0.08 : 1;
+          const env = t < 0.08 ? t / 0.08 : t > 0.92 ? (1 - t) / 0.08 : 1;
           const y = yMid - Math.sin(t * cycles * Math.PI * 2) * ((yBase - yTop) / 2) * env;
           pts.push(`${i === 0 ? 'M' : 'L'} ${x.toFixed(1)} ${y.toFixed(1)}`);
         }
@@ -159,9 +158,9 @@ export const PulseConverter: React.FC<PulseConverterProps> = ({ onSaveEntry }) =
       yMid,
       yRms: yBase - rmsFrac * (yBase - yTop),
       yAvg: yBase - avgFrac * (yBase - yTop),
-      xTauStart: 72,
-      xTauEnd: 72 + pulsePx,
-      xPeriodEnd: 72 + periodPx,
+      xTauStart: 56,
+      xTauEnd: 56 + pulsePx,
+      xPeriodEnd: 56 + periodPx,
     };
   }, [pulseResult, signalType]);
 
@@ -505,41 +504,41 @@ export const PulseConverter: React.FC<PulseConverterProps> = ({ onSaveEntry }) =
 
               {/* Oscilloscope Pulse Waveform Visualization */}
               <div className="pb-5 border-b border-slate-200 dark:border-slate-800">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400 mb-3">
-                  <span>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-slate-600 dark:text-slate-300 mb-3">
+                  <span className="font-semibold text-slate-800 dark:text-slate-100">
                     Осциллограмма ({signalType === 'video' ? 'видеоимпульс' : 'радиоимпульс с ВЧ-заполнением'})
                   </span>
-                  <span className="font-mono tabular-nums">
-                    U_пик · U_СКЗ (пунктир) · U_ср (точечный)
+                  <span className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                    U_пик · СКЗ (пунктир) · Ср. (точечный)
                   </span>
                 </div>
 
-                <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#080C14] p-3">
+                <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#080C14] p-3">
                   <svg
-                    viewBox="0 0 780 206"
-                    className="w-full h-auto block cursor-crosshair"
+                    viewBox="0 0 440 214"
+                    className="w-full h-52 sm:h-56 block cursor-crosshair"
                     role="img"
                     aria-label="Схема временной диаграммы импульсного сигнала"
                   >
                     {/* Graticule grid */}
-                    {[38, 68.5, 99, 129.5, 160].map((y) => (
+                    {[42, 73, 104, 135, 166].map((y) => (
                       <line
                         key={y}
-                        x1="48"
+                        x1="42"
                         y1={y}
-                        x2="724"
+                        x2="390"
                         y2={y}
                         className="stroke-slate-200 dark:stroke-slate-800/90"
                         strokeWidth="1"
                       />
                     ))}
-                    {[48, 132.5, 217, 301.5, 386, 470.5, 555, 639.5, 724].map((x) => (
+                    {[42, 111.6, 181.2, 250.8, 320.4, 390].map((x) => (
                       <line
                         key={x}
                         x1={x}
-                        y1="26"
+                        y1="30"
                         x2={x}
-                        y2="170"
+                        y2="174"
                         className="stroke-slate-200 dark:stroke-slate-800/90"
                         strokeWidth="1"
                       />
@@ -547,18 +546,18 @@ export const PulseConverter: React.FC<PulseConverterProps> = ({ onSaveEntry }) =
 
                     {/* RMS dashed level */}
                     <line
-                      x1="48"
+                      x1="42"
                       y1={oscPaths.yRms}
-                      x2="724"
+                      x2="390"
                       y2={oscPaths.yRms}
-                      className="stroke-amber-600/80 dark:stroke-amber-400/80"
-                      strokeWidth="1.25"
+                      className="stroke-amber-600 dark:stroke-amber-400"
+                      strokeWidth="1.8"
                       strokeDasharray="6 4"
                     />
                     <text
-                      x="732"
-                      y={oscPaths.yRms + 3}
-                      className="fill-amber-700 dark:fill-amber-400 text-[11px] font-mono"
+                      x="396"
+                      y={oscPaths.yRms + 4}
+                      className="fill-amber-700 dark:fill-amber-400 text-[12px] font-mono font-semibold"
                     >
                       СКЗ
                     </text>
@@ -567,18 +566,18 @@ export const PulseConverter: React.FC<PulseConverterProps> = ({ onSaveEntry }) =
                     {signalType === 'video' && (
                       <>
                         <line
-                          x1="48"
+                          x1="42"
                           y1={oscPaths.yAvg}
-                          x2="724"
+                          x2="390"
                           y2={oscPaths.yAvg}
-                          className="stroke-emerald-600/75 dark:stroke-emerald-400/75"
-                          strokeWidth="1.25"
+                          className="stroke-emerald-600 dark:stroke-emerald-400"
+                          strokeWidth="1.8"
                           strokeDasharray="2 3"
                         />
                         <text
-                          x="732"
-                          y={oscPaths.yAvg + 3}
-                          className="fill-emerald-700 dark:fill-emerald-400 text-[11px] font-mono"
+                          x="396"
+                          y={Math.min(170, Math.max(oscPaths.yRms + 18, oscPaths.yAvg + 4))}
+                          className="fill-emerald-700 dark:fill-emerald-400 text-[12px] font-mono font-semibold"
                         >
                           Ср.
                         </text>
@@ -592,8 +591,8 @@ export const PulseConverter: React.FC<PulseConverterProps> = ({ onSaveEntry }) =
                           key={idx}
                           d={d}
                           fill="none"
-                          className="stroke-blue-600/80 dark:stroke-sky-400/85"
-                          strokeWidth="1.6"
+                          className="stroke-blue-600/90 dark:stroke-sky-400/90"
+                          strokeWidth="1.8"
                         />
                       ))}
 
@@ -604,61 +603,61 @@ export const PulseConverter: React.FC<PulseConverterProps> = ({ onSaveEntry }) =
                       className={
                         signalType === 'video'
                           ? 'stroke-blue-700 dark:stroke-sky-400'
-                          : 'stroke-blue-700/50 dark:stroke-sky-400/50'
+                          : 'stroke-blue-700/55 dark:stroke-sky-400/55'
                       }
-                      strokeWidth={signalType === 'video' ? '2.5' : '1.4'}
+                      strokeWidth={signalType === 'video' ? '3' : '1.6'}
                       strokeDasharray={signalType === 'rf' ? '4 2' : undefined}
                     />
 
                     {/* Annotations: tau and Period T */}
                     <line
                       x1={oscPaths.xTauStart}
-                      y1="22"
+                      y1="26"
                       x2={oscPaths.xTauEnd}
-                      y2="22"
+                      y2="26"
                       className="stroke-slate-600 dark:stroke-slate-300"
-                      strokeWidth="1"
+                      strokeWidth="1.4"
                     />
                     <text
                       x={(oscPaths.xTauStart + oscPaths.xTauEnd) / 2}
-                      y="15"
+                      y="18"
                       textAnchor="middle"
-                      className="fill-slate-700 dark:fill-slate-200 text-[11px] font-mono"
+                      className="fill-slate-700 dark:fill-slate-200 text-[13px] font-mono font-semibold"
                     >
                       τ
                     </text>
 
                     <line
                       x1={oscPaths.xTauStart}
-                      y1="184"
+                      y1="186"
                       x2={oscPaths.xPeriodEnd}
-                      y2="184"
+                      y2="186"
                       className="stroke-slate-500 dark:stroke-slate-400"
-                      strokeWidth="1"
+                      strokeWidth="1.4"
                     />
                     <text
                       x={(oscPaths.xTauStart + oscPaths.xPeriodEnd) / 2}
-                      y="198"
+                      y="204"
                       textAnchor="middle"
-                      className="fill-slate-600 dark:fill-slate-300 text-[11px] font-mono"
+                      className="fill-slate-700 dark:fill-slate-200 text-[12.5px] font-mono"
                     >
-                      Период T ({formatMetricWithPrefix(pulseResult.prfHz, 'Гц').formatted}{' '}
+                      T ({formatMetricWithPrefix(pulseResult.prfHz, 'Гц').formatted}{' '}
                       {formatMetricWithPrefix(pulseResult.prfHz, 'Гц').unit})
                     </text>
 
                     <text
-                      x="40"
-                      y="42"
+                      x="35"
+                      y="46"
                       textAnchor="end"
-                      className="fill-slate-500 dark:fill-slate-400 text-[11px] font-mono"
+                      className="fill-slate-600 dark:fill-slate-300 text-[12.5px] font-mono font-semibold"
                     >
-                      U_п
+                      Uп
                     </text>
                     <text
-                      x="40"
-                      y="164"
+                      x="35"
+                      y="170"
                       textAnchor="end"
-                      className="fill-slate-500 dark:fill-slate-400 text-[11px] font-mono"
+                      className="fill-slate-600 dark:fill-slate-300 text-[12.5px] font-mono"
                     >
                       0
                     </text>
