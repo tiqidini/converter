@@ -10,6 +10,9 @@ import { AntennaConverter } from './components/AntennaConverter';
 import { PulseConverter } from './components/PulseConverter';
 import { ReferenceHandbook } from './components/ReferenceHandbook';
 import { JournalView } from './components/JournalView';
+import { BrandLogo } from './components/BrandLogo';
+import { PWAInstallButton } from './components/PWAInstallButton';
+import { OfflineIndicator } from './components/OfflineIndicator';
 
 const STORAGE_JOURNAL_KEY = 'metrolog_journal_v2';
 const STORAGE_THEME_KEY = 'metrolog_theme_v2';
@@ -89,13 +92,14 @@ export const App: React.FC = () => {
       {/* Strictly 3-Zone Top Bar Contract */}
       <header className="sticky top-0 z-30 h-16 bg-white/95 dark:bg-[#0B0F17]/95 backdrop-blur-xs border-b border-slate-200 dark:border-slate-800">
         <div className="max-w-7xl mx-auto h-full px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-8">
-          {/* Zone 1: Single-element display wordmark */}
+          {/* Zone 1: Brand mark + display wordmark */}
           <button
             type="button"
             onClick={() => setActiveModule('power')}
-            className="font-display text-lg font-bold tracking-tight text-slate-900 dark:text-slate-50 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-600"
+            className="inline-flex items-center gap-2.5 font-display text-lg font-bold tracking-tight text-slate-900 dark:text-slate-50 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-600"
           >
-            Метролог Про
+            <BrandLogo className="w-8 h-8 shrink-0" />
+            <span>Метролог Про</span>
           </button>
 
           {/* Zone 2: 5 clean single-line text navigation links */}
@@ -195,13 +199,18 @@ export const App: React.FC = () => {
         )}
       </main>
 
-      {/* Quiet Editorial Footer */}
+      {/* Quiet Editorial Footer with In-App PWA Install Control */}
       <footer className="border-t border-slate-200 dark:border-slate-800 mt-12">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500 dark:text-slate-400">
           <span>Метролог Про · Инженерные расчёты в соответствии с СИ и ГОСТ Р 8.736</span>
-          <span>Локальное сохранение журнала · Все вычисления выполняются в браузере</span>
+          <div className="flex items-center gap-4">
+            <span className="hidden md:inline">Офлайн-работа · Локальный журнал</span>
+            <PWAInstallButton />
+          </div>
         </div>
       </footer>
+
+      <OfflineIndicator />
     </div>
   );
 };

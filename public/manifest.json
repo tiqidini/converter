@@ -1,9 +1,0 @@
-{
-  "name": "Метролог Про — Инженерные конвертеры",
-  "short_name": "Метролог Про",
-  "version": "2.0",
-  "start_url": "/",
-  "display": "standalone",
-  "background_color": "#F8FAFC",
-  "theme_color": "#1D4ED8"
-}
