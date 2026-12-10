@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { Check, Copy } from 'lucide-react';
-import { getParamHelp, ParamHelpButton, ParamHelpNote } from './ParamHelp';
+import { useParamHelp, ParamHelpButton, ParamHelpNote } from './ParamHelp';
 import { MathText } from './MathText';
 import { mathToPlainText } from '../utils/mathFormat';
+import { useLang } from '../context/I18nContext';
 
 interface CopyableMetricProps {
   label: string;
@@ -25,9 +26,10 @@ export const CopyableMetric: React.FC<CopyableMetricProps> = ({
   tone = 'default',
   helpKey,
 }) => {
+  const { tr } = useLang();
   const [copied, setCopied] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
-  const helpInfo = getParamHelp(helpKey);
+  const helpInfo = useParamHelp(helpKey);
 
   const handleCopy = () => {
     const textToCopy = copyText ?? `${value} ${unit}`.trim();
@@ -76,8 +78,8 @@ export const CopyableMetric: React.FC<CopyableMetricProps> = ({
         <button
           type="button"
           onClick={handleCopy}
-          title="Нажмите, чтобы скопировать"
-          aria-label={`Скопировать ${plainLabel}: ${value} ${unit}`}
+          title={tr('Натисніть, щоб скопіювати', 'Нажмите, чтобы скопировать')}
+          aria-label={`${tr('Скопіювати', 'Скопировать')} ${plainLabel}: ${value} ${unit}`}
           className="inline-flex items-baseline gap-1.5 shrink-0 px-2 py-1 -mr-2 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 dark:focus-visible:outline-sky-400 transition-colors cursor-pointer"
         >
           <span

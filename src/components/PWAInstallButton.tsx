@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import { Download, X } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
+import { useLang } from '../context/I18nContext';
 
 export const PWAInstallButton: React.FC = () => {
+  const { tr } = useLang();
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const [showGuide, setShowGuide] = useState(false);
 
@@ -26,7 +28,11 @@ export const PWAInstallButton: React.FC = () => {
         className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-blue-500 dark:hover:border-sky-400 hover:text-blue-700 dark:hover:text-sky-400 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
       >
         <Download className="w-3.5 h-3.5" aria-hidden="true" />
-        <span>{isIOS ? 'Установить на iPhone' : 'Установить приложение (PWA)'}</span>
+        <span>
+          {isIOS
+            ? tr('Встановити на iPhone', 'Установить на iPhone')
+            : tr('Встановити застосунок (PWA)', 'Установить приложение (PWA)')}
+        </span>
       </button>
 
       {showGuide && (
@@ -46,12 +52,14 @@ export const PWAInstallButton: React.FC = () => {
                 id="pwa-guide-title"
                 className="text-lg font-semibold text-slate-900 dark:text-slate-50"
               >
-                {isIOS ? 'Установка на iPhone / iPad' : 'Установка приложения (PWA)'}
+                {isIOS
+                  ? tr('Встановлення на iPhone / iPad', 'Установка на iPhone / iPad')
+                  : tr('Встановлення застосунку (PWA)', 'Установка приложения (PWA)')}
               </h2>
               <button
                 type="button"
                 onClick={() => setShowGuide(false)}
-                aria-label="Закрыть окно инструкции"
+                aria-label={tr('Закрити вікно інструкції', 'Закрыть окно инструкции')}
                 className="p-1 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
               >
                 <X className="w-4 h-4" aria-hidden="true" />
@@ -61,27 +69,40 @@ export const PWAInstallButton: React.FC = () => {
             {isIOS ? (
               <ol className="space-y-2.5 text-sm text-slate-600 dark:text-slate-300 list-decimal pl-5 leading-relaxed">
                 <li>
-                  Откройте приложение в браузере <strong>Safari</strong>.
+                  {tr('Відкрийте застосунок у браузері ', 'Откройте приложение в браузере ')}
+                  <strong>Safari</strong>.
                 </li>
                 <li>
-                  Нажмите кнопку <strong>«Поделиться»</strong> на нижней панели Safari.
+                  {tr('Натисніть кнопку ', 'Нажмите кнопку ')}
+                  <strong>{tr('«Поділитися»', '«Поделиться»')}</strong>
+                  {tr(' на нижній панелі Safari.', ' на нижней панели Safari.')}
                 </li>
                 <li>
-                  Выберите пункт <strong>«На экран «Домой»»</strong> и нажмите{' '}
-                  <strong>«Добавить»</strong>.
+                  {tr('Оберіть пункт ', 'Выберите пункт ')}
+                  <strong>{tr('«На початковий екран»', '«На экран «Домой»»')}</strong>
+                  {tr(' і натисніть ', ' и нажмите ')}
+                  <strong>{tr('«Додати»', '«Добавить»')}</strong>.
                 </li>
               </ol>
             ) : (
               <ol className="space-y-2.5 text-sm text-slate-600 dark:text-slate-300 list-decimal pl-5 leading-relaxed">
                 <li>
-                  Откройте приложение в отдельной вкладке браузера (Chrome, Edge или Safari).
+                  {tr(
+                    'Відкрийте застосунок в окремій вкладці браузера (Chrome, Edge або Safari).',
+                    'Откройте приложение в отдельной вкладке браузера (Chrome, Edge или Safari).'
+                  )}
                 </li>
                 <li>
-                  Нажмите значок <strong>«Установить приложение»</strong> в правой части адресной
-                  строки или в меню браузера (⋮ → «Установить приложение»).
+                  {tr(
+                    'Натисніть значок «Встановити застосунок» у правій частині адресного рядка або в меню браузера (⋮ → «Встановити»).',
+                    'Нажмите значок «Установить приложение» в правой части адресной строки или в меню браузера (⋮ → «Установить приложение»).'
+                  )}
                 </li>
                 <li>
-                  После установки приложение будет запускаться в отдельном окне и работать офлайн.
+                  {tr(
+                    'Після встановлення застосунок запускатиметься в окремому вікні та працюватиме офлайн.',
+                    'После установки приложение будет запускаться в отдельном окне и работать офлайн.'
+                  )}
                 </li>
               </ol>
             )}
@@ -91,7 +112,7 @@ export const PWAInstallButton: React.FC = () => {
               onClick={() => setShowGuide(false)}
               className="w-full py-2.5 px-4 text-sm font-medium rounded-lg bg-blue-700 hover:bg-blue-800 dark:bg-sky-500 dark:hover:bg-sky-400 text-white dark:text-slate-950 transition-colors cursor-pointer"
             >
-              Понятно
+              {tr('Зрозуміло', 'Понятно')}
             </button>
           </div>
         </div>

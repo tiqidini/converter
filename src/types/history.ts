@@ -1,6 +1,6 @@
-export type ModuleKey = 'power' | 'antenna' | 'pulse' | 'reference' | 'journal';
+export type ModuleKey = 'power' | 'antenna' | 'bench' | 'pulse' | 'reference' | 'journal';
 
-export type JournalCategory = 'power' | 'antenna' | 'pulse';
+export type JournalCategory = 'power' | 'antenna' | 'bench' | 'pulse';
 
 export interface JournalEntry {
   id: string;
@@ -17,27 +17,27 @@ export const INITIAL_DEMO_JOURNAL: JournalEntry[] = [
     id: 'demo-1',
     timestamp: '2026-12-10T09:15:00.000Z',
     category: 'power',
-    title: 'Калибровка генератора сигналов',
+    title: 'Калібрування генератора сигналів',
     inputSummary: '0,00 дБм · 50 Ом',
     resultSummary: '1,00 мВт · 223,61 мВ (СКЗ) · 106,99 дБмкВ',
-    note: 'Контрольная точка 1 ГГц, тракт 50 Ом',
+    note: 'Контрольна точка 1 ГГц, тракт 50 Ом',
   },
   {
     id: 'demo-2',
     timestamp: '2026-12-10T09:42:00.000Z',
     category: 'antenna',
-    title: 'Проверка согласования рупорной антенны',
-    inputSummary: 'КСВН 1,35 · КСВН источника 1,15',
-    resultSummary: 'RL 16,54 дБ · |Γ| 0,149 · Потери 0,097 дБ',
-    note: 'Диапазон X (8–12 ГГц), кабель SMA',
+    title: 'Перевірка узгодження рупорної антени',
+    inputSummary: 'КСХН 1,35 · КСХН джерела 1,15',
+    resultSummary: 'RL 16,54 дБ · |S_11| 0,149 · Втрати 0,097 дБ',
+    note: 'Діапазон X (8–12 ГГц), кабель SMA',
   },
   {
     id: 'demo-3',
     timestamp: '2026-12-10T10:05:00.000Z',
-    category: 'pulse',
-    title: 'Поверка импульсного аттенюатора',
-    inputSummary: '10,0 В · τ = 1,0 мкс · T = 10,0 мкс · 50 Ом',
-    resultSummary: 'D = 10,0% (Q = 10) · P_пик = 2,00 Вт · P_ср = 0,20 Вт',
-    note: 'Видеоимпульс, фронт 3,5 нс',
+    category: 'bench',
+    title: 'Стенд рупор–рупор: хмара графітового пилу',
+    inputSummary: '10 ГГц · R = 2,0 м · d = 0,8 м · C = 15 г/м³',
+    resultSummary: 'ΔS_21 = −1,68 дБ · Проходження 67,9% · Приймач запас +76 дБ',
+    note: 'Дальня зона забезпечена (R_дз = 0,96 м)',
   },
 ];

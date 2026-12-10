@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Check, Copy, Download, Trash2 } from 'lucide-react';
 import { JournalCategory, JournalEntry } from '../types/history';
+import { useLang } from '../context/I18nContext';
 import { MathText } from './MathText';
 import { mathToPlainText } from '../utils/mathFormat';
 
@@ -10,19 +11,21 @@ interface JournalViewProps {
   onClearAll: () => void;
 }
 
-const CATEGORY_LABELS: Record<JournalCategory, string> = {
-  power: 'Мощность',
-  antenna: 'Антенны и ВЧ',
-  pulse: 'Импульсы',
-};
-
 export const JournalView: React.FC<JournalViewProps> = ({
   entries,
   onDelete,
   onClearAll,
 }) => {
+  const { lang, tr } = useLang();
   const [filter, setFilter] = useState<'all' | JournalCategory>('all');
   const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const categoryLabels: Record<JournalCategory, string> = {
+    power: tr('Потужність', 'Мощность'),
+    antenna: tr('Антени та ВЧ', 'Антенны и ВЧ'),
+    bench: tr('Стенд ВЧ', 'Стенд ВЧ'),
+    pulse: tr('Імпульси', 'Импульсы'),
+  };
 
   const filtered = useMemo(() => {
     if (filter === 'all') return entries;
@@ -31,7 +34,7 @@ export const JournalView: React.FC<JournalViewProps> = ({
 
   const formatTimestamp = (iso: string) => {
     try {
-      return new Intl.DateTimeFormat('ru-RU', {
+      return new Intl.DateTimeFormat(lang === 'uk' ? 'uk-UA' : 'ru-RU', {
         day: '2-digit',
         month: '2-digit',
         year: 'numeric',
@@ -45,8 +48,8 @@ export const JournalView: React.FC<JournalViewProps> = ({
 
   const copyEntry = (entry: JournalEntry) => {
     const line = mathToPlainText(
-      `${entry.title} | Вход: ${entry.inputSummary} | Результат: ${entry.resultSummary}${
-        entry.note ? ` | Примечание: ${entry.note}` : ''
+      `${entry.title} | ${tr('Вхід', 'Вход')}: ${entry.inputSummary} | ${tr('Результат', 'Результат')}: ${entry.resultSummary}${
+        entry.note ? ` | ${tr('Примітка', 'Примечание')}: ${entry.note}` : ''
       }`
     );
     if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -57,11 +60,18 @@ export const JournalView: React.FC<JournalViewProps> = ({
   };
 
   const exportCsv = () => {
-    const headers = ['Дата', 'Раздел', 'Наименование', 'Входные данные', 'Результат', 'Примечание'];
+    const headers = [
+      tr('Дата', 'Дата'),
+      tr('Розділ', 'Раздел'),
+      tr('Найменування', 'Наименование'),
+      tr('Вхідні дані', 'Входные данные'),
+      tr('Результат', 'Результат'),
+      tr('Примітка', 'Примечание'),
+    ];
     const escapeCell = (s: string) => `"${mathToPlainText(s).replace(/"/g, '""')}"`;
     const rows = filtered.map((e) => [
       formatTimestamp(e.timestamp),
-      CATEGORY_LABELS[e.category],
+      categoryLabels[e.category],
       e.title,
       e.inputSummary,
       e.resultSummary,
@@ -95,10 +105,13 @@ export const JournalView: React.FC<JournalViewProps> = ({
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
           <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-            Локальный протокол расчётов · Всего записей: {entries.length}
+            {tr(
+              `Локальний протокол розрахунків · Усього записів: ${entries.length}`,
+              `Локальный протокол расчётов · Всего записей: ${entries.length}`
+            )}
           </p>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-50 mt-1">
-            Журнал измерений
+            {tr('Журнал вимірювань', 'Журнал измерений')}
           </h1>
         </div>
 
@@ -110,7 +123,7 @@ export const JournalView: React.FC<JournalViewProps> = ({
             className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-blue-500 dark:hover:border-sky-400 disabled:opacity-40 whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Экспорт CSV</span>
+            <span>{tr('Експорт CSV', 'Экспорт CSV')}</span>
           </button>
           <button
             type="button"
@@ -119,7 +132,7 @@ export const JournalView: React.FC<JournalViewProps> = ({
             className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-blue-500 dark:hover:border-sky-400 disabled:opacity-40 whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Экспорт JSON</span>
+            <span>{tr('Експорт JSON', 'Экспорт JSON')}</span>
           </button>
           {entries.length > 0 && (
             <button
@@ -128,7 +141,7 @@ export const JournalView: React.FC<JournalViewProps> = ({
               className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium rounded-lg border border-rose-200 dark:border-rose-900/70 text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Очистить</span>
+              <span>{tr('Очистити', 'Очистить')}</span>
             </button>
           )}
         </div>
@@ -137,15 +150,16 @@ export const JournalView: React.FC<JournalViewProps> = ({
       {/* Category Filter Bar */}
       <div
         role="tablist"
-        aria-label="Фильтр журнала по разделам"
-        className="inline-flex items-center gap-1 p-1 rounded-lg bg-slate-200/70 dark:bg-slate-800/90"
+        aria-label={tr('Фільтр журналу за розділами', 'Фильтр журнала по разделам')}
+        className="flex flex-wrap items-center gap-1 p-1 rounded-lg bg-slate-200/70 dark:bg-slate-800/90 w-fit max-w-full"
       >
         {(
           [
-            { id: 'all', label: 'Все' },
-            { id: 'power', label: 'Мощность' },
-            { id: 'antenna', label: 'Антенны и ВЧ' },
-            { id: 'pulse', label: 'Импульсы' },
+            { id: 'all', label: tr('Усі', 'Все') },
+            { id: 'power', label: tr('Потужність', 'Мощность') },
+            { id: 'antenna', label: tr('Антени та ВЧ', 'Антенны и ВЧ') },
+            { id: 'bench', label: tr('Стенд ВЧ', 'Стенд ВЧ') },
+            { id: 'pulse', label: tr('Імпульси', 'Импульсы') },
           ] as Array<{ id: 'all' | JournalCategory; label: string }>
         ).map((tab) => (
           <button
@@ -169,8 +183,10 @@ export const JournalView: React.FC<JournalViewProps> = ({
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl divide-y divide-slate-100 dark:divide-slate-800">
         {filtered.length === 0 ? (
           <div className="p-12 text-center text-sm text-slate-500 dark:text-slate-400">
-            Записей в выбранной категории пока нет. Нажмите «Сохранить в журнал» в любом из
-            конвертеров, чтобы зафиксировать расчёт.
+            {tr(
+              'Записів у вибраній категорії поки немає. Натисніть «Зберегти в журнал» у будь-якому модулі, щоб зафіксувати розрахунок.',
+              'Записей в выбранной категории пока нет. Нажмите «Сохранить в журнал» в любом модуле, чтобы зафиксировать расчёт.'
+            )}
           </div>
         ) : (
           filtered.map((entry) => (
@@ -181,7 +197,7 @@ export const JournalView: React.FC<JournalViewProps> = ({
               <div className="space-y-1.5 min-w-0">
                 <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
                   <span className="font-medium text-blue-700 dark:text-sky-400">
-                    {CATEGORY_LABELS[entry.category]}
+                    {categoryLabels[entry.category]}
                   </span>
                   <span aria-hidden="true">·</span>
                   <time className="font-mono tabular-nums">{formatTimestamp(entry.timestamp)}</time>
@@ -190,14 +206,14 @@ export const JournalView: React.FC<JournalViewProps> = ({
                   <MathText text={entry.title} />
                 </h2>
                 <div className="text-xs font-mono tabular-nums text-slate-600 dark:text-slate-400">
-                  Вход: <MathText text={entry.inputSummary} />
+                  {tr('Вхід', 'Вход')}: <MathText text={entry.inputSummary} />
                 </div>
                 <div className="text-sm font-mono tabular-nums font-medium text-slate-900 dark:text-slate-100">
                   <MathText text={entry.resultSummary} />
                 </div>
                 {entry.note && (
                   <p className="text-xs text-slate-500 dark:text-slate-400 pt-0.5">
-                    Примечание: <MathText text={entry.note} />
+                    {tr('Примітка', 'Примечание')}: <MathText text={entry.note} />
                   </p>
                 )}
               </div>
@@ -206,25 +222,25 @@ export const JournalView: React.FC<JournalViewProps> = ({
                 <button
                   type="button"
                   onClick={() => copyEntry(entry)}
-                  aria-label={`Скопировать запись ${entry.title}`}
+                  aria-label={tr(`Скопіювати запис ${entry.title}`, `Скопировать запись ${entry.title}`)}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-blue-500 dark:hover:border-sky-400 cursor-pointer"
                 >
                   {copiedId === entry.id ? (
                     <>
                       <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-                      <span>Скопировано</span>
+                      <span>{tr('Скопійовано', 'Скопировано')}</span>
                     </>
                   ) : (
                     <>
                       <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Копировать</span>
+                      <span>{tr('Копіювати', 'Копировать')}</span>
                     </>
                   )}
                 </button>
                 <button
                   type="button"
                   onClick={() => onDelete(entry.id)}
-                  aria-label={`Удалить запись ${entry.title}`}
+                  aria-label={tr(`Видалити запис ${entry.title}`, `Удалить запись ${entry.title}`)}
                   className="p-2 rounded-md border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:border-rose-300 dark:hover:border-rose-800 cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />

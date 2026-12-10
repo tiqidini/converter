@@ -6,12 +6,14 @@ import {
   convertPercentToDbError,
   calculateRssUncertainty,
   calculateVswrMetrics,
+  calculateSParameters,
   calculateRfLink,
   calculateAntennaField,
   calculatePulseMetrics,
   formatMetrologyNumber,
   formatMetricWithPrefix,
 } from './metrology';
+import { calculateGraphiteBench } from './rfBench';
 import {
   classifyRfPowerLevel,
   calculateRssVarianceShares,
@@ -289,6 +291,96 @@ test('formatMetrologyNumber and formatMetricWithPrefix never output raw e-/e+ no
   assert.equal(tinyPrefix.formatted, '1,00 × 10⁻¹⁵');
   assert.equal(tinyPrefix.unit, 'Вт');
 });
+
+test('2-port S-parameters compute passive power balance, VSWR, and reciprocity accurately', () => {
+  // 6 dB attenuator with -20 dB return loss on both ports
+  const att = calculateSParameters({ s11Db: -20, s21Db: -6.0206, s12Db: -6.0206, s22Db: -20 });
+  assert.ok(att);
+  assertApprox(att.s11Mag, 0.1, 1e-4);
+  assertApprox(att.vswrIn, 1.2222, 1e-3);
+  assertApprox(att.reflectedPowerPct, 1, 1e-3);
+  assertApprox(att.transmittedPowerPct, 25, 0.05);
+  assertApprox(att.absorbedPowerPct, 74, 0.05);
+  assertApprox(att.reflectedPowerPct + att.transmittedPowerPct + att.absorbedPowerPct, 100, 1e-4);
+  assert.equal(att.isReciprocal, true);
+  assert.equal(att.isActive, false);
+
+  // Active amplifier: S21 = +15 dB, S12 = -35 dB
+  const amp = calculateSParameters({ s11Db: -14, s21Db: 15, s12Db: -35, s22Db: -16 });
+  assert.ok(amp);
+  assert.equal(amp.isActive, true);
+  assert.equal(amp.isReciprocal, false);
+  assertApprox(amp.reverseIsolationDb, 35, 1e-6);
+
+  // Rejects positive passive S11
+  assert.equal(calculateSParameters({ s11Db: 1, s21Db: -3, s12Db: -3, s22Db: -15 }), null);
+});
+
+test('Graphite dust cloud bench computes far-field, Fresnel zone, attenuation, and measure mode ΔS21', () => {
+  // 10 GHz (lambda ≈ 0.03 m), D = 12 cm -> R_ff = 2 * 0.12^2 / 0.02998 ≈ 0.9607 m
+  const est = calculateGraphiteBench({
+    mode: 'estimate',
+    freqGhz: 10,
+    genPowerDbm: 10,
+    txGainDbi: 15,
+    rxGainDbi: 15,
+    hornApertureCm: 12,
+    txCableLossDb: 1.5,
+    rxCableLossDb: 1.5,
+    hornVswr: 1.3,
+    distanceM: 2.0,
+    detectorType: 'receiver',
+    detectorNoiseFloorDbm: -115,
+    detectorMaxInputDbm: 0,
+    requiredDynamicMarginDb: 25,
+    cloudThicknessM: 0.8,
+    cloudWidthM: 1.0,
+    dustConcentrationGm3: 20,
+    dustRegime: 'coarse_flakes',
+    customAlphaDbPerM: 5,
+    measuredBaselineDbm: -22,
+    measuredCloudDbm: -34,
+  });
+  assert.ok(est);
+  assertApprox(est.wavelengthCm, 2.9979, 1e-3);
+  assertApprox(est.farFieldM, 0.9607, 1e-2);
+  assert.equal(est.isFarField, true);
+  assertApprox(est.fresnelRadiusM, 0.5 * Math.sqrt(est.wavelengthM * 2.0), 1e-4);
+  assert.ok(est.cloudAttenuationDb > 0);
+  assert.ok(est.penetrationPct > 0 && est.penetrationPct < 100);
+  assertApprox(est.penetrationPct + est.blockedPct, 100, 1e-6);
+  assert.equal(est.detectorVerdict, 'optimal');
+
+  // Measure mode: P0 = -22 dBm, P1 = -34 dBm, thickness = 0.8 m -> A = 12 dB, alpha = 15 dB/m
+  const meas = calculateGraphiteBench({
+    mode: 'measure',
+    freqGhz: 10,
+    genPowerDbm: 10,
+    txGainDbi: 15,
+    rxGainDbi: 15,
+    hornApertureCm: 12,
+    txCableLossDb: 1.5,
+    rxCableLossDb: 1.5,
+    hornVswr: 1.3,
+    distanceM: 2.0,
+    detectorType: 'power_meter',
+    detectorNoiseFloorDbm: -65,
+    detectorMaxInputDbm: 20,
+    requiredDynamicMarginDb: 25,
+    cloudThicknessM: 0.8,
+    cloudWidthM: 1.0,
+    dustConcentrationGm3: 20,
+    dustRegime: 'coarse_flakes',
+    customAlphaDbPerM: 5,
+    measuredBaselineDbm: -22,
+    measuredCloudDbm: -34,
+  });
+  assert.ok(meas);
+  assertApprox(meas.cloudAttenuationDb, 12, 1e-6);
+  assertApprox(meas.specificAlphaDbPerM, 15, 1e-6);
+  assertApprox(meas.penetrationPct, 6.3096, 1e-2);
+});
+
 
 
 

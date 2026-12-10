@@ -9,6 +9,7 @@ import {
 } from '../utils/metrology';
 import { parseLocaleNumber } from '../utils/inputHelpers';
 import { JournalEntry } from '../types/history';
+import { useLang } from '../context/I18nContext';
 import { CopyableMetric } from './CopyableMetric';
 import { MetrologyNumberField } from './MetrologyNumberField';
 import { ParamHelp } from './ParamHelp';
@@ -26,6 +27,7 @@ const VOLT_TO_V: Record<VoltUnit, number> = { v: 1, mv: 1e-3, kv: 1e3 };
 const TIME_TO_US: Record<TimeUnit, number> = { ns: 1e-3, us: 1, ms: 1e3 };
 
 export const PulseConverter: React.FC<PulseConverterProps> = ({ onSaveEntry }) => {
+  const { tr } = useLang();
   const [signalType, setSignalType] = useState<PulseSignalType>('video');
   const [voltStr, setVoltStr] = useState<string>('10');
   const [voltUnit, setVoltUnit] = useState<VoltUnit>('v');
@@ -79,15 +81,20 @@ export const PulseConverter: React.FC<PulseConverterProps> = ({ onSaveEntry }) =
     const pAvg = formatMetricWithPrefix(pulseResult.avgPowerW, 'Вт');
     onSaveEntry({
       category: 'pulse',
-      title: signalType === 'video' ? 'Параметры видеоимпульса' : 'Параметры радиоимпульса',
+      title:
+        signalType === 'video'
+          ? tr('Параметри відеоімпульсу', 'Параметры видеоимпульса')
+          : tr('Параметри радіоімпульсу', 'Параметры радиоимпульса'),
       inputSummary: `${voltStr} ${voltUnit === 'v' ? 'В' : voltUnit === 'mv' ? 'мВ' : 'кВ'} · τ = ${widthStr} ${widthUnit === 'us' ? 'мкс' : widthUnit === 'ns' ? 'нс' : 'мс'} · T = ${periodStr} ${periodUnit === 'us' ? 'мкс' : periodUnit === 'ns' ? 'нс' : 'мс'}`,
-      resultSummary: `D = ${formatMetrologyNumber(pulseResult.dutyCyclePct, 2)}% (Q = ${formatMetrologyNumber(pulseResult.dutyFactorQ, 2)}) · Pпик ${pPeak.formatted} ${pPeak.unit} · Pср ${pAvg.formatted} ${pAvg.unit}`,
+      resultSummary: tr(
+        `D = ${formatMetrologyNumber(pulseResult.dutyCyclePct, 2)}% (Q = ${formatMetrologyNumber(pulseResult.dutyFactorQ, 2)}) · P_пік ${pPeak.formatted} ${pPeak.unit} · P_сер ${pAvg.formatted} ${pAvg.unit}`,
+        `D = ${formatMetrologyNumber(pulseResult.dutyCyclePct, 2)}% (Q = ${formatMetrologyNumber(pulseResult.dutyFactorQ, 2)}) · P_пик ${pPeak.formatted} ${pPeak.unit} · P_ср ${pAvg.formatted} ${pAvg.unit}`
+      ),
     });
     setJustSaved(true);
     window.setTimeout(() => setJustSaved(false), 1800);
   };
 
-  // Oscilloscope SVG geometry (440x214 viewBox)
   const oscPaths = useMemo(() => {
     const duty = pulseResult ? Math.max(0.05, Math.min(0.92, pulseResult.dutyCycleRatio)) : 0.15;
     const periodPx = 164;
@@ -149,22 +156,23 @@ export const PulseConverter: React.FC<PulseConverterProps> = ({ onSaveEntry }) =
 
   return (
     <div className="space-y-6">
-      {/* Clean Header */}
       <div>
         <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-          Скважность · Пиковая и средняя мощность · Энергия · Фронт импульса
+          {tr(
+            'Шпаруватість · Пікова та середня потужність · Енергія · Фронт імпульсу',
+            'Скважность · Пиковая и средняя мощность · Энергия · Фронт импульса'
+          )}
         </p>
         <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-50 mt-1">
-          Импульсные сигналы и ВЧ-мощность
+          {tr('Імпульсні сигнали та ВЧ-потужність', 'Импульсные сигналы и ВЧ-мощность')}
         </h1>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left Clean Control Column */}
         <div className="lg:col-span-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 space-y-5">
           <div className="space-y-2">
             <ParamHelp
-              label="Тип импульсного сигнала"
+              label={tr('Тип імпульсного сигналу', 'Тип импульсного сигнала')}
               helpKey="pulse_type"
               compact
               labelClassName="text-xs font-medium text-slate-500 dark:text-slate-400"
@@ -179,7 +187,7 @@ export const PulseConverter: React.FC<PulseConverterProps> = ({ onSaveEntry }) =
                     : 'text-slate-600 dark:text-slate-400'
                 }`}
               >
-                Видеоимпульс (DC)
+                {tr('Відеоімпульс (DC)', 'Видеоимпульс (DC)')}
               </button>
               <button
                 type="button"
@@ -190,14 +198,14 @@ export const PulseConverter: React.FC<PulseConverterProps> = ({ onSaveEntry }) =
                     : 'text-slate-600 dark:text-slate-400'
                 }`}
               >
-                Радиоимпульс (ВЧ)
+                {tr('Радіоімпульс (ВЧ)', 'Радиоимпульс (ВЧ)')}
               </button>
             </div>
           </div>
 
           <MetrologyNumberField
             id="pulse-amp"
-            label="Амплитуда U_пик"
+            label={tr('Амплітуда U_пік', 'Амплитуда U_пик')}
             value={voltStr}
             onChange={setVoltStr}
             step={1}
@@ -207,7 +215,7 @@ export const PulseConverter: React.FC<PulseConverterProps> = ({ onSaveEntry }) =
             slider={{ min: 0.5, max: 100, step: 0.5, minLabel: '0,5', maxLabel: '100' }}
             suffixSlot={
               <select
-                aria-label="Единица амплитуды напряжения"
+                aria-label={tr('Одиниця амплітуди напруги', 'Единица амплитуды напряжения')}
                 value={voltUnit}
                 onChange={(e) => setVoltUnit(e.target.value as VoltUnit)}
                 className="px-2.5 py-2 text-sm font-mono rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 shrink-0"
@@ -222,7 +230,7 @@ export const PulseConverter: React.FC<PulseConverterProps> = ({ onSaveEntry }) =
           <div className="space-y-4">
             <MetrologyNumberField
               id="pulse-width"
-              label="Длительность τ"
+              label={tr('Тривалість τ', 'Длительность τ')}
               value={widthStr}
               onChange={setWidthStr}
               step={0.5}
@@ -231,7 +239,7 @@ export const PulseConverter: React.FC<PulseConverterProps> = ({ onSaveEntry }) =
               helpKey="pulse_width"
               suffixSlot={
                 <select
-                  aria-label="Единица длительности импульса"
+                  aria-label={tr('Одиниця тривалості імпульсу', 'Единица длительности импульса')}
                   value={widthUnit}
                   onChange={(e) => setWidthUnit(e.target.value as TimeUnit)}
                   className="px-2 py-1.5 text-xs font-mono rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 shrink-0"
@@ -245,7 +253,7 @@ export const PulseConverter: React.FC<PulseConverterProps> = ({ onSaveEntry }) =
 
             <MetrologyNumberField
               id="pulse-period"
-              label="Период T"
+              label={tr('Період T', 'Период T')}
               value={periodStr}
               onChange={setPeriodStr}
               step={1}
@@ -254,7 +262,7 @@ export const PulseConverter: React.FC<PulseConverterProps> = ({ onSaveEntry }) =
               helpKey="pulse_period"
               suffixSlot={
                 <select
-                  aria-label="Единица периода повторения"
+                  aria-label={tr('Одиниця періоду повторення', 'Единица периода повторения')}
                   value={periodUnit}
                   onChange={(e) => setPeriodUnit(e.target.value as TimeUnit)}
                   className="px-2 py-1.5 text-xs font-mono rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 shrink-0"
@@ -270,7 +278,7 @@ export const PulseConverter: React.FC<PulseConverterProps> = ({ onSaveEntry }) =
           <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
             <ParamHelp
               htmlFor="pulse-z0"
-              label="Нагрузка Z_0 (Ом)"
+              label={tr('Навантаження Z_0 (Ом)', 'Нагрузка Z_0 (Ом)')}
               helpKey="impedance_z0"
               compact
               labelClassName="text-xs font-medium text-slate-600 dark:text-slate-400"
@@ -304,7 +312,6 @@ export const PulseConverter: React.FC<PulseConverterProps> = ({ onSaveEntry }) =
             </div>
           </div>
 
-          {/* Optional Rise Time & Scope Bandwidth */}
           <div className="pt-3 border-t border-slate-200 dark:border-slate-800">
             <button
               type="button"
@@ -312,7 +319,12 @@ export const PulseConverter: React.FC<PulseConverterProps> = ({ onSaveEntry }) =
               onClick={() => setShowRiseSettings((prev) => !prev)}
               className="w-full flex items-center justify-between gap-2 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-blue-700 dark:hover:text-sky-400 transition-colors cursor-pointer"
             >
-              <span>Дополнительно: фронт и полоса осциллографа</span>
+              <span>
+                {tr(
+                  'Додатково: фронт і смуга осцилографа',
+                  'Дополнительно: фронт и полоса осциллографа'
+                )}
+              </span>
               {showRiseSettings ? (
                 <ChevronUp className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
               ) : (
@@ -335,13 +347,14 @@ export const PulseConverter: React.FC<PulseConverterProps> = ({ onSaveEntry }) =
                 />
                 <MetrologyNumberField
                   id="scope-tr"
-                  label="Фронт осциллографа t_осц"
+                  label={tr('Фронт осцилографа t_осц', 'Фронт осциллографа t_осц')}
                   unitLabel="нс"
                   value={scopeRiseStr}
                   onChange={setScopeRiseStr}
                   step={0.1}
                   min={0}
                   size="sm"
+                  helpKey="scope_rise_time"
                 />
               </div>
             )}
@@ -356,32 +369,31 @@ export const PulseConverter: React.FC<PulseConverterProps> = ({ onSaveEntry }) =
             {justSaved ? (
               <>
                 <Check className="w-4 h-4" aria-hidden="true" />
-                <span>Сохранено в журнал</span>
+                <span>{tr('Збережено в журнал', 'Сохранено в журнал')}</span>
               </>
             ) : (
               <>
                 <BookmarkPlus className="w-4 h-4" aria-hidden="true" />
-                <span>Сохранить в журнал</span>
+                <span>{tr('Зберегти в журнал', 'Сохранить в журнал')}</span>
               </>
             )}
           </button>
         </div>
 
-        {/* Right Main Stage */}
         <div className="lg:col-span-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 space-y-6">
           {!pulseResult ? (
             <div role="alert" className="py-16 text-center text-sm text-slate-500 dark:text-slate-400">
-              Проверьте входные параметры: длительность импульса τ не может превышать период
-              повторения T, а амплитуда, сопротивление и длительность фронта должны быть больше
-              нуля.
+              {tr(
+                'Перевірте вхідні параметри: тривалість імпульсу τ не може перевищувати період повторення T, а амплітуда, опір і тривалість фронту мають бути більшими за нуль.',
+                'Проверьте входные параметры: длительность импульса τ не может превышать период повторения T, а амплитуда, сопротивление и длительность фронта должны быть больше нуля.'
+              )}
             </div>
           ) : (
             <>
-              {/* 4 Hero KPI Summary */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pb-5 border-b border-slate-200 dark:border-slate-800">
                 <div>
                   <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                    Заполнение D
+                    {tr('Заповнення D', 'Заполнение D')}
                   </div>
                   <div className="mt-1 flex items-baseline gap-1.5">
                     <span className="text-2xl font-mono tabular-nums font-semibold text-blue-700 dark:text-sky-400">
@@ -392,7 +404,7 @@ export const PulseConverter: React.FC<PulseConverterProps> = ({ onSaveEntry }) =
                 </div>
                 <div>
                   <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                    Скважность Q
+                    {tr('Шпаруватість Q', 'Скважность Q')}
                   </div>
                   <div className="mt-1 flex items-baseline gap-1.5">
                     <span className="text-2xl font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-50">
@@ -405,7 +417,7 @@ export const PulseConverter: React.FC<PulseConverterProps> = ({ onSaveEntry }) =
                 </div>
                 <div>
                   <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                    Пиковая мощность
+                    {tr('Пікова потужність', 'Пиковая мощность')}
                   </div>
                   <div className="mt-1 flex items-baseline gap-1.5">
                     <span className="text-2xl font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-50">
@@ -418,7 +430,7 @@ export const PulseConverter: React.FC<PulseConverterProps> = ({ onSaveEntry }) =
                 </div>
                 <div>
                   <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                    Средняя мощность
+                    {tr('Середня потужність', 'Средняя мощность')}
                   </div>
                   <div className="mt-1 flex items-baseline gap-1.5">
                     <span className="text-2xl font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-50">
@@ -431,14 +443,22 @@ export const PulseConverter: React.FC<PulseConverterProps> = ({ onSaveEntry }) =
                 </div>
               </div>
 
-              {/* Oscilloscope Pulse Waveform Visualization */}
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-slate-600 dark:text-slate-300 mb-3">
                   <span className="font-semibold text-slate-800 dark:text-slate-100">
-                    Осциллограмма ({signalType === 'video' ? 'видеоимпульс' : 'радиоимпульс с ВЧ-заполнением'})
+                    {tr('Осцилограма', 'Осциллограмма')} (
+                    {signalType === 'video'
+                      ? tr('відеоімпульс', 'видеоимпульс')
+                      : tr('радіоімпульс із ВЧ-заповненням', 'радиоимпульс с ВЧ-заполнением')}
+                    )
                   </span>
                   <span className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
-                    <MathText text="U_пик · СКЗ (пунктир) · Ср. (точечный)" />
+                    <MathText
+                      text={tr(
+                        'U_пік · СКЗ (пунктир) · Сер. (крапковий)',
+                        'U_пик · СКЗ (пунктир) · Ср. (точечный)'
+                      )}
+                    />
                   </span>
                 </div>
 
@@ -447,78 +467,36 @@ export const PulseConverter: React.FC<PulseConverterProps> = ({ onSaveEntry }) =
                     viewBox="0 0 440 214"
                     className="w-full h-52 sm:h-56 block cursor-crosshair"
                     role="img"
-                    aria-label="Схема временной диаграммы импульсного сигнала"
+                    aria-label={tr('Схема часової діаграми імпульсного сигналу', 'Схема временной диаграммы импульсного сигнала')}
                   >
                     {[42, 73, 104, 135, 166].map((y) => (
-                      <line
-                        key={y}
-                        x1="42"
-                        y1={y}
-                        x2="390"
-                        y2={y}
-                        className="stroke-slate-200 dark:stroke-slate-800/90"
-                        strokeWidth="1"
-                      />
+                      <line key={y} x1="42" y1={y} x2="390" y2={y} className="stroke-slate-200 dark:stroke-slate-800/90" strokeWidth="1" />
                     ))}
                     {[42, 111.6, 181.2, 250.8, 320.4, 390].map((x) => (
-                      <line
-                        key={x}
-                        x1={x}
-                        y1="30"
-                        x2={x}
-                        y2="174"
-                        className="stroke-slate-200 dark:stroke-slate-800/90"
-                        strokeWidth="1"
-                      />
+                      <line key={x} x1={x} y1="30" x2={x} y2="174" className="stroke-slate-200 dark:stroke-slate-800/90" strokeWidth="1" />
                     ))}
 
-                    <line
-                      x1="42"
-                      y1={oscPaths.yRms}
-                      x2="390"
-                      y2={oscPaths.yRms}
-                      className="stroke-amber-600 dark:stroke-amber-400"
-                      strokeWidth="1.8"
-                      strokeDasharray="6 4"
-                    />
-                    <text
-                      x="396"
-                      y={oscPaths.yRms + 4}
-                      className="fill-amber-700 dark:fill-amber-400 text-[12px] font-mono font-semibold"
-                    >
+                    <line x1="42" y1={oscPaths.yRms} x2="390" y2={oscPaths.yRms} className="stroke-amber-600 dark:stroke-amber-400" strokeWidth="1.8" strokeDasharray="6 4" />
+                    <text x="396" y={oscPaths.yRms + 4} className="fill-amber-700 dark:fill-amber-400 text-[12px] font-mono font-semibold">
                       СКЗ
                     </text>
 
                     {signalType === 'video' && (
                       <>
-                        <line
-                          x1="42"
-                          y1={oscPaths.yAvg}
-                          x2="390"
-                          y2={oscPaths.yAvg}
-                          className="stroke-emerald-600 dark:stroke-emerald-400"
-                          strokeWidth="1.8"
-                          strokeDasharray="2 3"
-                        />
+                        <line x1="42" y1={oscPaths.yAvg} x2="390" y2={oscPaths.yAvg} className="stroke-emerald-600 dark:stroke-emerald-400" strokeWidth="1.8" strokeDasharray="2 3" />
                         <text
                           x="396"
                           y={Math.min(170, Math.max(oscPaths.yRms + 18, oscPaths.yAvg + 4))}
                           className="fill-emerald-700 dark:fill-emerald-400 text-[12px] font-mono font-semibold"
                         >
-                          Ср.
+                          {tr('Сер.', 'Ср.')}
                         </text>
                       </>
                     )}
 
                     {signalType === 'rf' &&
                       oscPaths.rfPaths.map((d, idx) => (
-                        <path
-                          key={idx}
-                          d={d}
-                          fill="none"
-                          className="stroke-blue-600/90 dark:stroke-sky-400/90"
-                          strokeWidth="1.8"
-                        />
+                        <path key={idx} d={d} fill="none" className="stroke-blue-600/90 dark:stroke-sky-400/90" strokeWidth="1.8" />
                       ))}
 
                     <path
@@ -533,72 +511,37 @@ export const PulseConverter: React.FC<PulseConverterProps> = ({ onSaveEntry }) =
                       strokeDasharray={signalType === 'rf' ? '4 2' : undefined}
                     />
 
-                    <line
-                      x1={oscPaths.xTauStart}
-                      y1="26"
-                      x2={oscPaths.xTauEnd}
-                      y2="26"
-                      className="stroke-slate-600 dark:stroke-slate-300"
-                      strokeWidth="1.4"
-                    />
-                    <text
-                      x={(oscPaths.xTauStart + oscPaths.xTauEnd) / 2}
-                      y="18"
-                      textAnchor="middle"
-                      className="fill-slate-700 dark:fill-slate-200 text-[13px] font-mono font-semibold"
-                    >
+                    <line x1={oscPaths.xTauStart} y1="26" x2={oscPaths.xTauEnd} y2="26" className="stroke-slate-600 dark:stroke-slate-300" strokeWidth="1.4" />
+                    <text x={(oscPaths.xTauStart + oscPaths.xTauEnd) / 2} y="18" textAnchor="middle" className="fill-slate-700 dark:fill-slate-200 text-[13px] font-mono font-semibold">
                       τ
                     </text>
 
-                    <line
-                      x1={oscPaths.xTauStart}
-                      y1="186"
-                      x2={oscPaths.xPeriodEnd}
-                      y2="186"
-                      className="stroke-slate-500 dark:stroke-slate-400"
-                      strokeWidth="1.4"
-                    />
-                    <text
-                      x={(oscPaths.xTauStart + oscPaths.xPeriodEnd) / 2}
-                      y="204"
-                      textAnchor="middle"
-                      className="fill-slate-700 dark:fill-slate-200 text-[12.5px] font-mono"
-                    >
+                    <line x1={oscPaths.xTauStart} y1="186" x2={oscPaths.xPeriodEnd} y2="186" className="stroke-slate-500 dark:stroke-slate-400" strokeWidth="1.4" />
+                    <text x={(oscPaths.xTauStart + oscPaths.xPeriodEnd) / 2} y="204" textAnchor="middle" className="fill-slate-700 dark:fill-slate-200 text-[12.5px] font-mono">
                       T ({formatMetricWithPrefix(pulseResult.prfHz, 'Гц').formatted}{' '}
                       {formatMetricWithPrefix(pulseResult.prfHz, 'Гц').unit})
                     </text>
 
-                    <text
-                      x="38"
-                      y="46"
-                      textAnchor="end"
-                      className="fill-slate-600 dark:fill-slate-300 text-[12px] font-mono font-semibold"
-                    >
-                      U<tspan dy="3" fontSize="8.5">пик</tspan>
+                    <text x="38" y="46" textAnchor="end" className="fill-slate-600 dark:fill-slate-300 text-[12px] font-mono font-semibold">
+                      U<tspan dy="3" fontSize="8.5">{tr('пік', 'пик')}</tspan>
                     </text>
-                    <text
-                      x="35"
-                      y="170"
-                      textAnchor="end"
-                      className="fill-slate-600 dark:fill-slate-300 text-[12.5px] font-mono"
-                    >
+                    <text x="35" y="170" textAnchor="end" className="fill-slate-600 dark:fill-slate-300 text-[12.5px] font-mono">
                       0
                     </text>
                   </svg>
                 </div>
               </div>
 
-              {/* 4 Core Pulse Metrics Upfront */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8">
                 <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
                   <CopyableMetric
-                    label="Частота следования (PRF)"
+                    label={tr('Частота повторення (PRF)', 'Частота следования (PRF)')}
                     value={formatMetricWithPrefix(pulseResult.prfHz, 'Гц').formatted}
                     unit={formatMetricWithPrefix(pulseResult.prfHz, 'Гц').unit}
                     helpKey="pulse_period"
                   />
                   <CopyableMetric
-                    label="Напряжение СКЗ (RMS)"
+                    label={tr('Напруга СКЗ (RMS)', 'Напряжение СКЗ (RMS)')}
                     value={formatMetricWithPrefix(pulseResult.rmsVoltageV, 'В').formatted}
                     unit={formatMetricWithPrefix(pulseResult.rmsVoltageV, 'В').unit}
                     helpKey="v_rms"
@@ -606,13 +549,13 @@ export const PulseConverter: React.FC<PulseConverterProps> = ({ onSaveEntry }) =
                 </div>
                 <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
                   <CopyableMetric
-                    label="Энергия импульса"
+                    label={tr('Енергія імпульсу', 'Энергия импульса')}
                     value={formatMetricWithPrefix(pulseResult.pulseEnergyJ, 'Дж').formatted}
                     unit={formatMetricWithPrefix(pulseResult.pulseEnergyJ, 'Дж').unit}
                     helpKey="pulse_energy"
                   />
                   <CopyableMetric
-                    label="Полоса фронта (−3 дБ)"
+                    label={tr('Смуга фронту (−3 дБ)', 'Полоса фронта (−3 дБ)')}
                     value={formatMetricWithPrefix(pulseResult.signalBandwidthMhz * 1e6, 'Гц').formatted}
                     unit={formatMetricWithPrefix(pulseResult.signalBandwidthMhz * 1e6, 'Гц').unit}
                     helpKey="rise_time_bw"
@@ -620,7 +563,6 @@ export const PulseConverter: React.FC<PulseConverterProps> = ({ onSaveEntry }) =
                 </div>
               </div>
 
-              {/* Expandable Power Gap & Remaining Metrics */}
               <div className="pt-2 border-t border-slate-200 dark:border-slate-800">
                 <button
                   type="button"
@@ -628,7 +570,7 @@ export const PulseConverter: React.FC<PulseConverterProps> = ({ onSaveEntry }) =
                   onClick={() => setShowPulseDetails((prev) => !prev)}
                   className="w-full flex items-center justify-between gap-2 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/70 transition-colors cursor-pointer"
                 >
-                  <span>Подробные параметры и шкала мощностей</span>
+                  <span>{tr('Детальні параметри та шкала потужностей', 'Подробные параметры и шкала мощностей')}</span>
                   {showPulseDetails ? (
                     <ChevronUp className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
                   ) : (
@@ -650,12 +592,17 @@ export const PulseConverter: React.FC<PulseConverterProps> = ({ onSaveEntry }) =
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8">
                       <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
                         <CopyableMetric
-                          label={signalType === 'video' ? 'Среднее напряжение (DC)' : 'Средняя огибающая'}
+                          label={
+                            signalType === 'video'
+                              ? tr('Середня напруга (DC)', 'Среднее напряжение (DC)')
+                              : tr('Середня обвідна', 'Средняя огибающая')
+                          }
                           value={formatMetricWithPrefix(pulseResult.avgVoltageV, 'В').formatted}
                           unit={formatMetricWithPrefix(pulseResult.avgVoltageV, 'В').unit}
+                          helpKey="pulse_avg_voltage"
                         />
                         <CopyableMetric
-                          label="Пиковая мощность (дБм)"
+                          label={tr('Пікова потужність (дБм)', 'Пиковая мощность (дБм)')}
                           value={formatSignedDb(pulseResult.peakPowerDbm, 2)}
                           unit="дБм"
                           helpKey="dbm"
@@ -663,14 +610,14 @@ export const PulseConverter: React.FC<PulseConverterProps> = ({ onSaveEntry }) =
                       </div>
                       <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
                         <CopyableMetric
-                          label="Средняя мощность (дБм)"
+                          label={tr('Середня потужність (дБм)', 'Средняя мощность (дБм)')}
                           value={formatSignedDb(pulseResult.avgPowerDbm, 2)}
                           unit="дБм"
                           subtext={`Поправка 10·lg(D) = ${formatSignedDb(pulseResult.dutyCycleDb, 2)} дБ`}
                           helpKey="duty_cycle"
                         />
                         <CopyableMetric
-                          label="Истинный фронт сигнала"
+                          label={tr('Істинний фронт сигналу', 'Истинный фронт сигнала')}
                           value={
                             pulseResult.correctedRiseTimeNs !== null
                               ? formatMetrologyNumber(pulseResult.correctedRiseTimeNs, 3)
@@ -679,10 +626,10 @@ export const PulseConverter: React.FC<PulseConverterProps> = ({ onSaveEntry }) =
                           unit={pulseResult.correctedRiseTimeNs !== null ? 'нс' : ''}
                           subtext={
                             pulseResult.correctedRiseTimeNs === null
-                              ? 'Укажите t_осц < t_r для коррекции'
-                              : '√(t_{изм}^2 − t_{осц}^2)'
+                              ? tr('Вкажіть t_осц < t_r для корекції', 'Укажите t_осц < t_r для коррекции')
+                              : tr('√(t_{вим}^2 − t_{осц}^2)', '√(t_{изм}^2 − t_{осц}^2)')
                           }
-                          helpKey="rise_time_bw"
+                          helpKey="scope_rise_time"
                         />
                       </div>
                     </div>

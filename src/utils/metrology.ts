@@ -308,6 +308,113 @@ export function calculateVswrMetrics(
   };
 }
 
+// --- FULL 2-PORT S-PARAMETERS (S11, S21, S12, S22) ---
+
+export interface SParameterInputs {
+  s11Db: number; // Input reflection (<= 0 dB for passive port)
+  s21Db: number; // Forward transmission (<= 0 dB loss, > 0 dB gain)
+  s12Db: number; // Reverse transmission / isolation
+  s22Db: number; // Output reflection (<= 0 dB for passive port)
+}
+
+export interface SParameterResult {
+  s11Mag: number;
+  s21Mag: number;
+  s12Mag: number;
+  s22Mag: number;
+  rlInDb: number;
+  rlOutDb: number;
+  vswrIn: number;
+  vswrOut: number;
+  insertionLossDb: number; // -S21 (positive = loss, negative = gain)
+  forwardGainDb: number; // +S21
+  reverseIsolationDb: number; // -S12
+  reciprocityDeltaDb: number; // |S21 - S12|
+  isReciprocal: boolean;
+  isActive: boolean;
+  reflectedPowerPct: number; // |S11|^2 * 100
+  transmittedPowerPct: number; // |S21|^2 * 100
+  absorbedPowerPct: number; // max(0, (1 - |S11|^2 - |S21|^2) * 100) for passive
+  reversePowerPct: number; // |S12|^2 * 100
+  outputReflectedPowerPct: number; // |S22|^2 * 100
+  passivitySum: number; // |S11|^2 + |S21|^2
+  mismatchLossInDb: number;
+  mismatchLossOutDb: number;
+}
+
+export function calculateSParameters(inputs: SParameterInputs): SParameterResult | null {
+  const { s11Db, s21Db, s12Db, s22Db } = inputs;
+  if (
+    !Number.isFinite(s11Db) ||
+    !Number.isFinite(s21Db) ||
+    !Number.isFinite(s12Db) ||
+    !Number.isFinite(s22Db) ||
+    s11Db > 0 ||
+    s22Db > 0
+  ) {
+    return null;
+  }
+
+  const s11Mag = Math.pow(10, s11Db / 20);
+  const s21Mag = Math.pow(10, s21Db / 20);
+  const s12Mag = Math.pow(10, s12Db / 20);
+  const s22Mag = Math.pow(10, s22Db / 20);
+
+  const rlInDb = -s11Db;
+  const rlOutDb = -s22Db;
+  const vswrIn = s11Mag >= 0.9999 ? Infinity : (1 + s11Mag) / (1 - s11Mag);
+  const vswrOut = s22Mag >= 0.9999 ? Infinity : (1 + s22Mag) / (1 - s22Mag);
+
+  const insertionLossDb = -s21Db;
+  const forwardGainDb = s21Db;
+  const reverseIsolationDb = -s12Db;
+  const reciprocityDeltaDb = Math.abs(s21Db - s12Db);
+  const isReciprocal = reciprocityDeltaDb < 0.05;
+
+  const s11Sq = s11Mag * s11Mag;
+  const s21Sq = s21Mag * s21Mag;
+  const s12Sq = s12Mag * s12Mag;
+  const s22Sq = s22Mag * s22Mag;
+  const passivitySum = s11Sq + s21Sq;
+  const isActive = passivitySum > 1.0005 || s21Db > 0;
+
+  const reflectedPowerPct = s11Sq * 100;
+  const transmittedPowerPct = s21Sq * 100;
+  const absorbedPowerPct = isActive ? 0 : Math.max(0, (1 - passivitySum) * 100);
+  const reversePowerPct = s12Sq * 100;
+  const outputReflectedPowerPct = s22Sq * 100;
+
+  const mismatchLossInDb =
+    s11Sq >= 0.999999 ? Infinity : -10 * Math.log10(1 - s11Sq);
+  const mismatchLossOutDb =
+    s22Sq >= 0.999999 ? Infinity : -10 * Math.log10(1 - s22Sq);
+
+  return {
+    s11Mag,
+    s21Mag,
+    s12Mag,
+    s22Mag,
+    rlInDb,
+    rlOutDb,
+    vswrIn,
+    vswrOut,
+    insertionLossDb,
+    forwardGainDb,
+    reverseIsolationDb,
+    reciprocityDeltaDb,
+    isReciprocal,
+    isActive,
+    reflectedPowerPct,
+    transmittedPowerPct,
+    absorbedPowerPct,
+    reversePowerPct,
+    outputReflectedPowerPct,
+    passivitySum,
+    mismatchLossInDb,
+    mismatchLossOutDb,
+  };
+}
+
 export interface RfLinkInputs {
   freqMhz: number;
   distanceKm: number;

@@ -13,6 +13,7 @@ import {
 } from '../utils/metrology';
 import { parseLocaleNumber } from '../utils/inputHelpers';
 import { JournalEntry } from '../types/history';
+import { useLang } from '../context/I18nContext';
 import { CopyableMetric } from './CopyableMetric';
 import { MetrologyNumberField } from './MetrologyNumberField';
 import { ParamHelp } from './ParamHelp';
@@ -29,25 +30,6 @@ interface PowerConverterProps {
 }
 
 type PowerSubTab = 'convert' | 'error' | 'rss';
-
-const POWER_UNIT_OPTIONS: Array<{ value: PowerUnit; label: string; group: 'power' | 'voltage' }> = [
-  { value: 'dbm', label: 'дБм (dBm)', group: 'power' },
-  { value: 'dbw', label: 'дБВт (dBW)', group: 'power' },
-  { value: 'kw', label: 'кВт (Киловатт)', group: 'power' },
-  { value: 'w', label: 'Вт (Ватт)', group: 'power' },
-  { value: 'mw', label: 'мВт (Милливатт)', group: 'power' },
-  { value: 'uw', label: 'мкВт (Микроватт)', group: 'power' },
-  { value: 'nw', label: 'нВт (Нановатт)', group: 'power' },
-  { value: 'pw', label: 'пВт (Пиковатт)', group: 'power' },
-  { value: 'v_rms', label: 'В (СКЗ)', group: 'voltage' },
-  { value: 'mv_rms', label: 'мВ (СКЗ)', group: 'voltage' },
-  { value: 'uv_rms', label: 'мкВ (СКЗ)', group: 'voltage' },
-  { value: 'v_peak', label: 'В (Амплитудное)', group: 'voltage' },
-  { value: 'v_pp', label: 'В (Размах, от пика до пика)', group: 'voltage' },
-  { value: 'dbuv', label: 'дБмкВ (dBµV)', group: 'voltage' },
-  { value: 'dbv', label: 'дБВ (dBV)', group: 'voltage' },
-  { value: 'ma_rms', label: 'мА (Ток СКЗ)', group: 'voltage' },
-];
 
 const COMPACT_PRESETS: Array<{ label: string; value: string; unit: PowerUnit }> = [
   { label: '0 дБм', value: '0', unit: 'dbm' },
@@ -110,6 +92,7 @@ interface HeroKpiCardProps {
 }
 
 const HeroKpiCard: React.FC<HeroKpiCardProps> = ({ label, value, unit, accent = false }) => {
+  const { tr } = useLang();
   const [copied, setCopied] = useState(false);
 
   const handleCopy = async () => {
@@ -134,7 +117,7 @@ const HeroKpiCard: React.FC<HeroKpiCardProps> = ({ label, value, unit, accent = 
     <button
       type="button"
       onClick={handleCopy}
-      title="Нажмите, чтобы скопировать значение"
+      title={tr('Натисніть, щоб скопіювати значення', 'Нажмите, чтобы скопировать значение')}
       className="group text-left rounded-lg p-3 -m-1 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors cursor-pointer"
     >
       <div className="flex items-center justify-between gap-1 text-xs font-medium text-slate-500 dark:text-slate-400">
@@ -164,6 +147,7 @@ const HeroKpiCard: React.FC<HeroKpiCardProps> = ({ label, value, unit, accent = 
 };
 
 export const PowerConverter: React.FC<PowerConverterProps> = ({ onSaveEntry }) => {
+  const { tr } = useLang();
   const [subTab, setSubTab] = useState<PowerSubTab>('convert');
 
   // Power converter state
@@ -184,6 +168,30 @@ export const PowerConverter: React.FC<PowerConverterProps> = ({ onSaveEntry }) =
   const [uMismatch, setUMismatch] = useState<string>('1.2');
   const [coverageK, setCoverageK] = useState<number>(2);
   const [showRssGuide, setShowRssGuide] = useState<boolean>(false);
+
+  const powerUnitOptions = useMemo<
+    Array<{ value: PowerUnit; label: string; group: 'power' | 'voltage' }>
+  >(
+    () => [
+      { value: 'dbm', label: 'дБм (dBm)', group: 'power' },
+      { value: 'dbw', label: 'дБВт (dBW)', group: 'power' },
+      { value: 'kw', label: tr('кВт (Кіловат)', 'кВт (Киловатт)'), group: 'power' },
+      { value: 'w', label: tr('Вт (Ват)', 'Вт (Ватт)'), group: 'power' },
+      { value: 'mw', label: tr('мВт (Міліват)', 'мВт (Милливатт)'), group: 'power' },
+      { value: 'uw', label: tr('мкВт (Мікроват)', 'мкВт (Микроватт)'), group: 'power' },
+      { value: 'nw', label: tr('нВт (Нановат)', 'нВт (Нановатт)'), group: 'power' },
+      { value: 'pw', label: tr('пВт (Піковат)', 'пВт (Пиковатт)'), group: 'power' },
+      { value: 'v_rms', label: 'В (СКЗ)', group: 'voltage' },
+      { value: 'mv_rms', label: 'мВ (СКЗ)', group: 'voltage' },
+      { value: 'uv_rms', label: 'мкВ (СКЗ)', group: 'voltage' },
+      { value: 'v_peak', label: tr('В (Амплітудне)', 'В (Амплитудное)'), group: 'voltage' },
+      { value: 'v_pp', label: tr('В (Розмах, від піка до піка)', 'В (Размах, от пика до пика)'), group: 'voltage' },
+      { value: 'dbuv', label: 'дБмкВ (dBµV)', group: 'voltage' },
+      { value: 'dbv', label: 'дБВ (dBV)', group: 'voltage' },
+      { value: 'ma_rms', label: tr('мА (Струм СКЗ)', 'мА (Ток СКЗ)'), group: 'voltage' },
+    ],
+    [tr]
+  );
 
   const numericValue = parseLocaleNumber(inputStr);
   const impedanceOhm = parseLocaleNumber(impedanceStr);
@@ -213,10 +221,10 @@ export const PowerConverter: React.FC<PowerConverterProps> = ({ onSaveEntry }) =
     if (!result) return;
     const scaledP = formatMetricWithPrefix(result.watts, 'Вт');
     const scaledV = formatMetricWithPrefix(result.v_rms, 'В');
-    const unitName = POWER_UNIT_OPTIONS.find((o) => o.value === unit)?.label.split(' ')[0] ?? unit;
+    const unitName = powerUnitOptions.find((o) => o.value === unit)?.label.split(' ')[0] ?? unit;
     onSaveEntry({
       category: 'power',
-      title: 'Конвертация мощности и уровня',
+      title: tr('Конвертація потужності та рівня', 'Конвертация мощности и уровня'),
       inputSummary: `${formatMetrologyNumber(numericValue, 3)} ${unitName} · ${impedanceOhm} Ом`,
       resultSummary: `${formatSignedDb(result.dbm)} дБм · ${scaledP.formatted} ${scaledP.unit} · ${scaledV.formatted} ${scaledV.unit} (СКЗ)`,
     });
@@ -229,27 +237,29 @@ export const PowerConverter: React.FC<PowerConverterProps> = ({ onSaveEntry }) =
 
   return (
     <div className="space-y-6">
-      {/* Header & Focused Sub-Navigation */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
           <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-            Перевод единиц · Погрешность · Бюджет неопределённости
+            {tr(
+              'Переведення одиниць · Похибка · Бюджет невизначеності',
+              'Перевод единиц · Погрешность · Бюджет неопределённости'
+            )}
           </p>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-50 mt-1">
-            Мощность и уровни ВЧ
+            {tr('Потужність і рівні ВЧ', 'Мощность и уровни ВЧ')}
           </h1>
         </div>
 
         <div
           role="tablist"
-          aria-label="Инструменты раздела Мощность"
+          aria-label={tr('Інструменти розділу Потужність', 'Инструменты раздела Мощность')}
           className="flex flex-wrap sm:inline-flex items-center gap-1 p-1 rounded-lg bg-slate-200/70 dark:bg-slate-800/90 w-full sm:w-auto"
         >
           {(
             [
-              { id: 'convert', label: 'Перевод единиц' },
-              { id: 'error', label: 'Погрешность дБ ↔ %' },
-              { id: 'rss', label: 'Неопределённость (RSS)' },
+              { id: 'convert', label: tr('Переведення одиниць', 'Перевод единиц') },
+              { id: 'error', label: tr('Похибка дБ ↔ %', 'Погрешность дБ ↔ %') },
+              { id: 'rss', label: tr('Невизначеність (RSS)', 'Неопределённость (RSS)') },
             ] as Array<{ id: PowerSubTab; label: string }>
           ).map((t) => (
             <button
@@ -273,11 +283,10 @@ export const PowerConverter: React.FC<PowerConverterProps> = ({ onSaveEntry }) =
       {/* SUB-TAB 1: POWER & RF LEVEL CONVERTER */}
       {subTab === 'convert' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left Clean Control Column */}
           <div className="lg:col-span-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 space-y-5">
             <MetrologyNumberField
               id="power-input-value"
-              label="Измеренное значение"
+              label={tr('Виміряне значення', 'Измеренное значение')}
               value={inputStr}
               onChange={setInputStr}
               step={inputCfg.step}
@@ -291,7 +300,7 @@ export const PowerConverter: React.FC<PowerConverterProps> = ({ onSaveEntry }) =
             <div className="space-y-2">
               <ParamHelp
                 htmlFor="power-input-unit"
-                label="Единица измерения"
+                label={tr('Одиниця вимірювання', 'Единица измерения')}
                 helpKey="power_unit"
                 compact
               />
@@ -301,19 +310,23 @@ export const PowerConverter: React.FC<PowerConverterProps> = ({ onSaveEntry }) =
                 onChange={(e) => setUnit(e.target.value as PowerUnit)}
                 className="w-full px-3.5 py-2.5 text-sm font-medium rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-blue-600 dark:focus:border-sky-400 focus:ring-2 focus:ring-blue-600/20"
               >
-                <optgroup label="Мощность">
-                  {POWER_UNIT_OPTIONS.filter((o) => o.group === 'power').map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
+                <optgroup label={tr('Потужність', 'Мощность')}>
+                  {powerUnitOptions
+                    .filter((o) => o.group === 'power')
+                    .map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
                 </optgroup>
-                <optgroup label="Напряжение и ток на нагрузке Z₀">
-                  {POWER_UNIT_OPTIONS.filter((o) => o.group === 'voltage').map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
+                <optgroup label={tr('Напруга і струм на навантаженні Z₀', 'Напряжение и ток на нагрузке Z₀')}>
+                  {powerUnitOptions
+                    .filter((o) => o.group === 'voltage')
+                    .map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
                 </optgroup>
               </select>
 
@@ -337,7 +350,7 @@ export const PowerConverter: React.FC<PowerConverterProps> = ({ onSaveEntry }) =
             <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2.5">
               <ParamHelp
                 htmlFor="impedance-input"
-                label="Сопротивление тракта Z_0"
+                label={tr('Опір тракту Z_0', 'Сопротивление тракта Z_0')}
                 helpKey="impedance_z0"
                 compact
               />
@@ -368,7 +381,7 @@ export const PowerConverter: React.FC<PowerConverterProps> = ({ onSaveEntry }) =
                   value={impedanceStr}
                   onChange={(e) => setImpedanceStr(e.target.value)}
                   onFocus={(e) => e.currentTarget.select()}
-                  aria-label="Произвольное сопротивление тракта в Омах"
+                  aria-label={tr('Довільний опір тракту в Омах', 'Произвольное сопротивление тракта в Омах')}
                   className="w-20 min-w-0 px-2.5 py-1.5 text-sm font-mono tabular-nums text-center rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-blue-600 dark:focus:border-sky-400"
                 />
               </div>
@@ -383,99 +396,99 @@ export const PowerConverter: React.FC<PowerConverterProps> = ({ onSaveEntry }) =
               {justSaved ? (
                 <>
                   <Check className="w-4 h-4" aria-hidden="true" />
-                  <span>Сохранено в журнал</span>
+                  <span>{tr('Збережено в журнал', 'Сохранено в журнал')}</span>
                 </>
               ) : (
                 <>
                   <BookmarkPlus className="w-4 h-4" aria-hidden="true" />
-                  <span>Сохранить в журнал</span>
+                  <span>{tr('Зберегти в журнал', 'Сохранить в журнал')}</span>
                 </>
               )}
             </button>
           </div>
 
-          {/* Right Main Stage — Essentials First */}
           <div className="lg:col-span-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 space-y-6">
             {!result ? (
               <div
                 role="alert"
                 className="py-16 text-center text-sm text-slate-600 dark:text-slate-400"
               >
-                Введите корректное значение. Для линейных единиц мощности, напряжения и тока
-                значение должно быть больше нуля; сопротивление тракта должно быть положительным.
+                {tr(
+                  'Введіть коректне значення. Для лінійних одиниць потужності, напруги та струму значення має бути більше нуля; опір тракту має бути додатним.',
+                  'Введите корректное значение. Для линейных единиц мощности, напряжения и тока значение должно быть больше нуля; сопротивление тракта должно быть положительным.'
+                )}
               </div>
             ) : (
               <>
-                {/* 4 Hero Results (tap any number to copy) */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pb-5 border-b border-slate-200 dark:border-slate-800">
                   <HeroKpiCard
-                    label="Уровень"
+                    label={tr('Рівень', 'Уровень')}
                     value={formatSignedDb(result.dbm)}
                     unit="дБм"
                     accent
                   />
                   <HeroKpiCard
-                    label="Мощность"
+                    label={tr('Потужність', 'Мощность')}
                     value={autoWatts?.formatted ?? ''}
                     unit={autoWatts?.unit ?? ''}
                   />
                   <HeroKpiCard
-                    label={`Напряжение СКЗ (${impedanceOhm} Ом)`}
+                    label={tr(`Напруга СКЗ (${impedanceOhm} Ом)`, `Напряжение СКЗ (${impedanceOhm} Ом)`)}
                     value={autoVolts?.formatted ?? ''}
                     unit={autoVolts?.unit ?? ''}
                   />
                   <HeroKpiCard
-                    label="Уровень напряжения"
+                    label={tr('Рівень напруги', 'Уровень напряжения')}
                     value={formatMetrologyNumber(result.dbuv, 2)}
                     unit="дБмкВ"
                   />
                 </div>
 
-                {/* Calm Logarithmic Scale */}
                 <RfLevelScale dbm={result.dbm} />
 
-                {/* 6 Key Values Upfront */}
                 <div>
                   <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-2 px-1">
                     <span className="font-semibold text-slate-700 dark:text-slate-300">
-                      Основные значения
+                      {tr('Основні значення', 'Основные значения')}
                     </span>
-                    <span>Нажмите на число, чтобы скопировать</span>
+                    <span>{tr('Натисніть на число, щоб скопіювати', 'Нажмите на число, чтобы скопировать')}</span>
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8">
                     <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
                       <CopyableMetric
-                        label="Децибел-ватт"
+                        label={tr('Децибел-ват', 'Децибел-ватт')}
                         value={formatSignedDb(result.dbw, 3)}
                         unit="дБВт"
                         helpKey="dbw"
                       />
                       <CopyableMetric
-                        label="Ватты"
+                        label={tr('Вати', 'Ватты')}
                         value={formatMetrologyNumber(result.w, 6)}
                         unit="Вт"
+                        helpKey="watts_linear"
                       />
                       <CopyableMetric
-                        label="Милливатты"
+                        label={tr('Мілівати', 'Милливатты')}
                         value={formatMetrologyNumber(result.mw, 4)}
                         unit="мВт"
+                        helpKey="watts_linear"
                       />
                     </div>
                     <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
                       <CopyableMetric
-                        label="Напряжение СКЗ"
+                        label={tr('Напруга СКЗ', 'Напряжение СКЗ')}
                         value={formatMetrologyNumber(result.v_rms, 5)}
                         unit="В"
                         helpKey="v_rms"
                       />
                       <CopyableMetric
-                        label="Размах U_pp"
+                        label={tr('Розмах U_pp', 'Размах U_pp')}
                         value={formatMetrologyNumber(result.v_pp, 5)}
                         unit="В"
                         helpKey="v_pp"
                       />
                       <CopyableMetric
-                        label="Ток СКЗ"
+                        label={tr('Струм СКЗ', 'Ток СКЗ')}
                         value={formatMetrologyNumber(result.ma_rms, 4)}
                         unit="мА"
                         helpKey="i_rms"
@@ -484,7 +497,6 @@ export const PowerConverter: React.FC<PowerConverterProps> = ({ onSaveEntry }) =
                   </div>
                 </div>
 
-                {/* Expandable Full Table & Sine-Wave Diagram */}
                 <div className="pt-2 border-t border-slate-200 dark:border-slate-800">
                   <button
                     type="button"
@@ -492,7 +504,12 @@ export const PowerConverter: React.FC<PowerConverterProps> = ({ onSaveEntry }) =
                     onClick={() => setShowAllUnits((prev) => !prev)}
                     className="w-full flex items-center justify-between gap-2 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/70 transition-colors cursor-pointer"
                   >
-                    <span>Все 14 единиц и синусоида напряжения</span>
+                    <span>
+                      {tr(
+                        'Усі 14 одиниць і синусоїда напруги',
+                        'Все 14 единиц и синусоида напряжения'
+                      )}
+                    </span>
                     {showAllUnits ? (
                       <ChevronUp className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
                     ) : (
@@ -512,47 +529,51 @@ export const PowerConverter: React.FC<PowerConverterProps> = ({ onSaveEntry }) =
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-4">
                         <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
                           <CopyableMetric
-                            label="Децибел-милливатт"
+                            label={tr('Децибел-міліват', 'Децибел-милливатт')}
                             value={formatSignedDb(result.dbm, 3)}
                             unit="дБм"
                             helpKey="dbm"
                           />
                           <CopyableMetric
-                            label="Киловатты"
+                            label={tr('Кіловати', 'Киловатты')}
                             value={formatMetrologyNumber(result.kw, 6)}
                             unit="кВт"
+                            helpKey="watts_linear"
                           />
                           <CopyableMetric
-                            label="Микроватты"
+                            label={tr('Мікровати', 'Микроватты')}
                             value={formatMetrologyNumber(result.uw, 3)}
                             unit="мкВт"
+                            helpKey="watts_linear"
                           />
                           <CopyableMetric
-                            label="Нановатты"
+                            label={tr('Нановати', 'Нановатты')}
                             value={formatMetrologyNumber(result.nw, 2)}
                             unit="нВт"
+                            helpKey="watts_linear"
                           />
                         </div>
                         <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
                           <CopyableMetric
-                            label="Напряжение СКЗ (мВ)"
+                            label={tr('Напруга СКЗ (мВ)', 'Напряжение СКЗ (мВ)')}
                             value={formatMetrologyNumber(result.mv_rms, 3)}
                             unit="мВ"
+                            helpKey="v_rms"
                           />
                           <CopyableMetric
-                            label="Амплитудное U_пик"
+                            label={tr('Амплітудне U_пік', 'Амплитудное U_пик')}
                             value={formatMetrologyNumber(result.v_peak, 5)}
                             unit="В"
                             helpKey="v_peak"
                           />
                           <CopyableMetric
-                            label="Уровень дБВ"
+                            label={tr('Рівень дБВ', 'Уровень дБВ')}
                             value={formatSignedDb(result.dbv, 2)}
                             unit="дБВ"
                             helpKey="dbv"
                           />
                           <CopyableMetric
-                            label="Уровень дБмкВ"
+                            label={tr('Рівень дБмкВ', 'Уровень дБмкВ')}
                             value={formatMetrologyNumber(result.dbuv, 2)}
                             unit="дБмкВ"
                             helpKey="dbuv"
@@ -573,14 +594,14 @@ export const PowerConverter: React.FC<PowerConverterProps> = ({ onSaveEntry }) =
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <div className="lg:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 space-y-5">
             <ParamHelp
-              label="Перевод погрешности дБ ↔ %"
+              label={tr('Переведення похибки дБ ↔ %', 'Перевод погрешности дБ ↔ %')}
               helpKey="error_db_pct"
               labelClassName="text-base font-semibold text-slate-900 dark:text-slate-50"
             />
 
             <div className="space-y-2">
               <span className="block text-xs font-medium text-slate-500 dark:text-slate-400">
-                Тип величины
+                {tr('Тип величини', 'Тип величины')}
               </span>
               <div className="flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-800">
                 <button
@@ -592,7 +613,7 @@ export const PowerConverter: React.FC<PowerConverterProps> = ({ onSaveEntry }) =
                       : 'text-slate-600 dark:text-slate-400'
                   }`}
                 >
-                  Мощность (10·lg)
+                  {tr('Потужність (10·lg)', 'Мощность (10·lg)')}
                 </button>
                 <button
                   type="button"
@@ -603,14 +624,14 @@ export const PowerConverter: React.FC<PowerConverterProps> = ({ onSaveEntry }) =
                       : 'text-slate-600 dark:text-slate-400'
                   }`}
                 >
-                  Напряжение (20·lg)
+                  {tr('Напруга (20·lg)', 'Напряжение (20·lg)')}
                 </button>
               </div>
             </div>
 
             <div className="space-y-2">
               <span className="block text-xs font-medium text-slate-500 dark:text-slate-400">
-                Направление перевода
+                {tr('Напрямок переведення', 'Направление перевода')}
               </span>
               <div className="flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-800">
                 <button
@@ -640,13 +661,18 @@ export const PowerConverter: React.FC<PowerConverterProps> = ({ onSaveEntry }) =
 
             <MetrologyNumberField
               id="error-input-value"
-              label={errorDirection === 'db_to_pct' ? 'Погрешность в дБ' : 'Погрешность в процентах'}
+              label={
+                errorDirection === 'db_to_pct'
+                  ? tr('Похибка у дБ', 'Погрешность в дБ')
+                  : tr('Похибка у відсотках', 'Погрешность в процентах')
+              }
               unitLabel={errorDirection === 'db_to_pct' ? '±дБ' : '±%'}
               value={errorInputStr}
               onChange={setErrorInputStr}
               step={errorDirection === 'db_to_pct' ? 0.1 : 1}
               min={0}
               size="lg"
+              helpKey="error_db_pct"
               slider={
                 errorDirection === 'db_to_pct'
                   ? { min: 0, max: 6, step: 0.05, minLabel: '0 дБ', maxLabel: '6 дБ' }
@@ -660,18 +686,18 @@ export const PowerConverter: React.FC<PowerConverterProps> = ({ onSaveEntry }) =
               <>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pb-5 border-b border-slate-200 dark:border-slate-800">
                   <HeroKpiCard
-                    label="Верхняя граница"
+                    label={tr('Верхня межа', 'Верхняя граница')}
                     value={`+${formatMetrologyNumber(dbToPct.upperPercent, 2)}`}
                     unit="%"
                     accent
                   />
                   <HeroKpiCard
-                    label="Нижняя граница"
+                    label={tr('Нижня межа', 'Нижняя граница')}
                     value={formatMetrologyNumber(dbToPct.lowerPercent, 2)}
                     unit="%"
                   />
                   <HeroKpiCard
-                    label="Средний допуск"
+                    label={tr('Середній допуск', 'Средний допуск')}
                     value={`±${formatMetrologyNumber(dbToPct.symmetricApproxPercent, 2)}`}
                     unit="%"
                   />
@@ -684,16 +710,24 @@ export const PowerConverter: React.FC<PowerConverterProps> = ({ onSaveEntry }) =
 
                 <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
                   <CopyableMetric
-                    label="Верхняя граница (+ΔдБ)"
+                    label={tr('Верхня межа (+ΔдБ)', 'Верхняя граница (+ΔдБ)')}
                     value={`+${formatMetrologyNumber(dbToPct.upperPercent, 3)}`}
                     unit="%"
-                    subtext={`Множитель ×${formatMetrologyNumber(dbToPct.upperRatio, 4)}`}
+                    subtext={tr(
+                      `Множник ×${formatMetrologyNumber(dbToPct.upperRatio, 4)}`,
+                      `Множитель ×${formatMetrologyNumber(dbToPct.upperRatio, 4)}`
+                    )}
+                    helpKey="error_db_pct"
                   />
                   <CopyableMetric
-                    label="Нижняя граница (−ΔдБ)"
+                    label={tr('Нижня межа (−ΔдБ)', 'Нижняя граница (−ΔдБ)')}
                     value={formatMetrologyNumber(dbToPct.lowerPercent, 3)}
                     unit="%"
-                    subtext={`Множитель ×${formatMetrologyNumber(dbToPct.lowerRatio, 4)}`}
+                    subtext={tr(
+                      `Множник ×${formatMetrologyNumber(dbToPct.lowerRatio, 4)}`,
+                      `Множитель ×${formatMetrologyNumber(dbToPct.lowerRatio, 4)}`
+                    )}
+                    helpKey="error_db_pct"
                   />
                 </div>
               </>
@@ -701,13 +735,13 @@ export const PowerConverter: React.FC<PowerConverterProps> = ({ onSaveEntry }) =
               <>
                 <div className="grid grid-cols-2 gap-4 pb-5 border-b border-slate-200 dark:border-slate-800">
                   <HeroKpiCard
-                    label="Отклонение (+%)"
+                    label={tr('Відхилення (+%)', 'Отклонение (+%)')}
                     value={formatSignedDb(pctToDb.plusDb, 3)}
                     unit="дБ"
                     accent
                   />
                   <HeroKpiCard
-                    label="Отклонение (−%)"
+                    label={tr('Відхилення (−%)', 'Отклонение (−%)')}
                     value={
                       pctToDb.minusDb !== null ? formatSignedDb(pctToDb.minusDb, 3) : '—'
                     }
@@ -717,24 +751,29 @@ export const PowerConverter: React.FC<PowerConverterProps> = ({ onSaveEntry }) =
 
                 <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
                   <CopyableMetric
-                    label="Положительное отклонение (+%)"
+                    label={tr('Додатне відхилення (+%)', 'Положительное отклонение (+%)')}
                     value={formatSignedDb(pctToDb.plusDb, 3)}
                     unit="дБ"
+                    helpKey="error_db_pct"
                   />
                   <CopyableMetric
-                    label="Отрицательное отклонение (−%)"
+                    label={tr('Відʼємне відхилення (−%)', 'Отрицательное отклонение (−%)')}
                     value={
                       pctToDb.minusDb !== null
                         ? formatSignedDb(pctToDb.minusDb, 3)
-                        : 'Не определено (≥100%)'
+                        : tr('Не визначено (≥100%)', 'Не определено (≥100%)')
                     }
                     unit={pctToDb.minusDb !== null ? 'дБ' : ''}
+                    helpKey="error_db_pct"
                   />
                 </div>
               </>
             ) : (
               <p className="py-12 text-center text-sm text-slate-500 dark:text-slate-400">
-                Введите неотрицательное числовое значение погрешности.
+                {tr(
+                  'Введіть невідʼємне числове значення похибки.',
+                  'Введите неотрицательное числовое значение погрешности.'
+                )}
               </p>
             )}
           </div>
@@ -746,14 +785,14 @@ export const PowerConverter: React.FC<PowerConverterProps> = ({ onSaveEntry }) =
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <div className="lg:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 space-y-5">
             <ParamHelp
-              label="Суммирование неопределённостей (RSS)"
+              label={tr('Сумування невизначеностей (RSS)', 'Суммирование неопределённостей (RSS)')}
               helpKey="rss_budget"
               labelClassName="text-base font-semibold text-slate-900 dark:text-slate-50"
             />
 
             <div className="space-y-2">
               <span className="block text-xs font-medium text-slate-500 dark:text-slate-400">
-                Коэффициент охвата (доверительная вероятность)
+                {tr('Коефіцієнт охоплення (довірча ймовірність)', 'Коэффициент охвата (доверительная вероятность)')}
               </span>
               <div className="flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-800">
                 {[
@@ -780,7 +819,7 @@ export const PowerConverter: React.FC<PowerConverterProps> = ({ onSaveEntry }) =
             <div className="space-y-4">
               <MetrologyNumberField
                 id="u-instrument"
-                label="Прибор u_1"
+                label={tr('Прилад u_1', 'Прибор u_1')}
                 unitLabel="%"
                 value={uInstrument}
                 onChange={setUInstrument}
@@ -791,7 +830,7 @@ export const PowerConverter: React.FC<PowerConverterProps> = ({ onSaveEntry }) =
               />
               <MetrologyNumberField
                 id="u-standard"
-                label="Эталон u_2"
+                label={tr('Еталон u_2', 'Эталон u_2')}
                 unitLabel="%"
                 value={uStandard}
                 onChange={setUStandard}
@@ -802,7 +841,7 @@ export const PowerConverter: React.FC<PowerConverterProps> = ({ onSaveEntry }) =
               />
               <MetrologyNumberField
                 id="u-mismatch"
-                label="Рассогласование u_3"
+                label={tr('Неузгодженість u_3', 'Рассогласование u_3')}
                 unitLabel="%"
                 value={uMismatch}
                 onChange={setUMismatch}
@@ -813,7 +852,6 @@ export const PowerConverter: React.FC<PowerConverterProps> = ({ onSaveEntry }) =
               />
             </div>
 
-            {/* Plain-language collapsible cheat-sheet */}
             <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60">
               <button
                 type="button"
@@ -824,7 +862,12 @@ export const PowerConverter: React.FC<PowerConverterProps> = ({ onSaveEntry }) =
                 <span className="inline-flex items-center gap-2">
                   <Info className="w-4 h-4 text-blue-600 dark:text-sky-400 shrink-0" aria-hidden="true" />
                   <span>
-                    <MathText text="Как перевести паспортные данные в u_1, u_2, u_3?" />
+                    <MathText
+                      text={tr(
+                        'Як перевести паспортні дані в u_1, u_2, u_3?',
+                        'Как перевести паспортные данные в u_1, u_2, u_3?'
+                      )}
+                    />
                   </span>
                 </span>
                 {showRssGuide ? (
@@ -838,26 +881,36 @@ export const PowerConverter: React.FC<PowerConverterProps> = ({ onSaveEntry }) =
                 <div className="px-3.5 pb-3.5 pt-1 border-t border-slate-200/80 dark:border-slate-800 space-y-2 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
                   <p>
                     <strong className="text-slate-800 dark:text-slate-100">
-                      1. Предел из паспорта (±Δ) → <MathText text="u_1" />:
+                      {tr('1. Межа з паспорта (±Δ) → ', '1. Предел из паспорта (±Δ) → ')}
+                      <MathText text="u_1" />:
                     </strong>{' '}
-                    разделите на <strong className="font-mono">√3 ≈ 1,73</strong>. Например, ±2,6% →{' '}
+                    {tr('поділіть на ', 'разделите на ')}
+                    <strong className="font-mono">√3 ≈ 1,73</strong>.{' '}
+                    {tr('Наприклад, ±2,6% → ', 'Например, ±2,6% → ')}
                     <span className="font-mono">1,50%</span>.
                   </p>
                   <p>
                     <strong className="text-slate-800 dark:text-slate-100">
-                      2. Свидетельство о калибровке (U) → <MathText text="u_2" />:
+                      {tr('2. Свідоцтво калібрування (U) → ', '2. Свидетельство о калибровке (U) → ')}
+                      <MathText text="u_2" />:
                     </strong>{' '}
-                    разделите на <span className="font-mono">k</span> (обычно{' '}
+                    {tr('поділіть на ', 'разделите на ')}
+                    <span className="font-mono">k</span> ({tr('зазвичай ', 'обычно ')}
                     <strong className="font-mono">÷ 2</strong>).
                   </p>
                   <p>
                     <strong className="text-slate-800 dark:text-slate-100">
-                      3. Рассогласование ВЧ (M) → <MathText text="u_3" />:
+                      {tr('3. Неузгодженість ВЧ (M) → ', '3. Рассогласование ВЧ (M) → ')}
+                      <MathText text="u_3" />:
                     </strong>{' '}
-                    разделите предел на <strong className="font-mono">√2 ≈ 1,41</strong>.
+                    {tr('поділіть межу на ', 'разделите предел на ')}
+                    <strong className="font-mono">√2 ≈ 1,41</strong>.
                   </p>
                   <p className="pt-1 text-slate-500 dark:text-slate-400">
-                    Подробная памятка с примером — во вкладке <strong>«Справочник → Неопределённость»</strong>.
+                    {tr(
+                      'Детальна памʼятка з прикладом — у вкладці «Довідник → Невизначеність».',
+                      'Подробная памятка с примером — во вкладке «Справочник → Неопределённость».'
+                    )}
                   </p>
                 </div>
               )}
@@ -869,18 +922,18 @@ export const PowerConverter: React.FC<PowerConverterProps> = ({ onSaveEntry }) =
               <>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pb-5 border-b border-slate-200 dark:border-slate-800">
                   <HeroKpiCard
-                    label={`Расширенная U (k = ${rssResult.coverageFactor})`}
+                    label={tr(`Розширена U (k = ${rssResult.coverageFactor})`, `Расширенная U (k = ${rssResult.coverageFactor})`)}
                     value={`±${formatMetrologyNumber(rssResult.expandedPercent, 2)}`}
                     unit="%"
                     accent
                   />
                   <HeroKpiCard
-                    label="Суммарная u_c"
+                    label={tr('Сумарна u_c', 'Суммарная u_c')}
                     value={`±${formatMetrologyNumber(rssResult.combinedPercent, 2)}`}
                     unit="%"
                   />
                   <HeroKpiCard
-                    label="В дБ (мощность)"
+                    label={tr('У дБ (потужність)', 'В дБ (мощность)')}
                     value={`±${formatMetrologyNumber(rssResult.expandedDbPower, 2)}`}
                     unit="дБ"
                   />
@@ -894,28 +947,35 @@ export const PowerConverter: React.FC<PowerConverterProps> = ({ onSaveEntry }) =
 
                 <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
                   <CopyableMetric
-                    label="Суммарная стандартная u_c"
+                    label={tr('Сумарна стандартна u_c', 'Суммарная стандартная u_c')}
                     value={`±${formatMetrologyNumber(rssResult.combinedPercent, 3)}`}
                     unit="%"
                     helpKey="u_combined"
                   />
                   <CopyableMetric
-                    label={`Расширенная неопределённость U (k = ${rssResult.coverageFactor})`}
+                    label={tr(
+                      `Розширена невизначеність U (k = ${rssResult.coverageFactor})`,
+                      `Расширенная неопределённость U (k = ${rssResult.coverageFactor})`
+                    )}
                     value={`±${formatMetrologyNumber(rssResult.expandedPercent, 3)}`}
                     unit="%"
                     helpKey="u_expanded"
                     emphasized
                   />
                   <CopyableMetric
-                    label="Эквивалент U в децибелах (мощность / напр.)"
+                    label={tr('Еквівалент U у децибелах (потужн. / напр.)', 'Эквивалент U в децибелах (мощн. / напр.)')}
                     value={`±${formatMetrologyNumber(rssResult.expandedDbPower, 3)} / ±${formatMetrologyNumber(rssResult.expandedDbVoltage, 3)}`}
                     unit="дБ"
+                    helpKey="error_db_pct"
                   />
                 </div>
               </>
             ) : (
               <p className="py-12 text-center text-sm text-slate-500 dark:text-slate-400">
-                Укажите неотрицательные составляющие неопределённости.
+                {tr(
+                  'Вкажіть невідʼємні складові невизначеності.',
+                  'Укажите неотрицательные составляющие неопределённости.'
+                )}
               </p>
             )}
           </div>

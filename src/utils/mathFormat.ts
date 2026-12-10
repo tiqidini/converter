@@ -68,7 +68,7 @@ export function parseMathTokens(input: string): MathToken[] {
 
   // Normalize common reversed order like `U²_СКЗ` -> `U_{СКЗ}^2` so subscript precedes exponent cleanly
   const normalizedInput = input.replace(
-    /([A-Za-zА-Яа-яЁёΓΔλτ])([²³⁴])_([A-Za-zА-Яа-яЁё0-9]+)/gu,
+    /([A-Za-zА-Яа-яЁёІіЇїЄєҐґΓΔΘΛΣΦΨΩαβγδεζηθλμνπρστυφχψωµ])([²³⁴])_([A-Za-zА-Яа-яЁёІіЇїЄєҐґ0-9]+)/gu,
     (_, base: string, supChar: string, subText: string) =>
       `${base}_{${subText}}^${UNICODE_SUP_MAP[supChar] ?? supChar}`
   );
@@ -78,7 +78,7 @@ export function parseMathTokens(input: string): MathToken[] {
   const len = normalizedInput.length;
 
   const isBaseChar = (ch: string) =>
-    /[A-Za-zА-Яа-яЁё0-9)|\]}ΓΔλτδσµ]/.test(ch);
+    /[A-Za-zА-Яа-яЁёІіЇїЄєҐґ0-9)|\]}ΓΔΘΛΣΦΨΩαβγδεζηθλμνπρστυφχψωµ]/.test(ch);
 
   while (i < len) {
     const rest = normalizedInput.slice(i);
@@ -145,7 +145,7 @@ export function parseMathTokens(input: string): MathToken[] {
           continue;
         }
       }
-      const simpleSub = rest.match(/^_([A-Za-zА-Яа-яЁё0-9−\-]+)/u);
+      const simpleSub = rest.match(/^_([A-Za-zА-Яа-яЁёІіЇїЄєҐґ0-9−\-]+)/u);
       if (simpleSub) {
         pushToken(tokens, 'sub', normalizeAsciiMinus(simpleSub[1]));
         i += simpleSub[0].length;

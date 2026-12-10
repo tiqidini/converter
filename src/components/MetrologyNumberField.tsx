@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { Minus, Plus, RotateCcw } from 'lucide-react';
 import { parseLocaleNumber, stepNumericString, toggleNumericSign } from '../utils/inputHelpers';
-import { getParamHelp, ParamHelpButton, ParamHelpNote } from './ParamHelp';
+import { useParamHelp, ParamHelpButton, ParamHelpNote } from './ParamHelp';
 import { MathText } from './MathText';
 import { mathToPlainText } from '../utils/mathFormat';
+import { useLang } from '../context/I18nContext';
 
 interface MetrologyNumberFieldProps {
   id: string;
@@ -48,8 +49,9 @@ export const MetrologyNumberField: React.FC<MetrologyNumberFieldProps> = ({
   suffixSlot,
   size = 'md',
 }) => {
+  const { tr } = useLang();
   const [helpOpen, setHelpOpen] = useState(false);
-  const helpInfo = getParamHelp(helpKey);
+  const helpInfo = useParamHelp(helpKey);
   const plainLabel = mathToPlainText(label);
 
   const numericVal = parseLocaleNumber(value);
@@ -71,7 +73,6 @@ export const MetrologyNumberField: React.FC<MetrologyNumberFieldProps> = ({
 
   return (
     <div className="space-y-2 min-w-0">
-      {/* Label + Help Trigger + Unit */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1 min-w-0">
           <label
@@ -98,17 +99,15 @@ export const MetrologyNumberField: React.FC<MetrologyNumberFieldProps> = ({
         )}
       </div>
 
-      {/* Full-width Inline Help Note */}
       {helpOpen && helpInfo && (
         <ParamHelpNote info={helpInfo} onClose={() => setHelpOpen(false)} />
       )}
 
-      {/* Main Input Row with Tactile Touch-Friendly Steppers */}
       <div className="flex items-stretch gap-1.5">
         <button
           type="button"
           onClick={() => handleStep(-step)}
-          aria-label={`Уменьшить «${plainLabel}» на ${step}`}
+          aria-label={`${tr('Зменшити', 'Уменьшить')} «${plainLabel}» ${tr('на', 'на')} ${step}`}
           className={`${btnSizeClass} inline-flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 hover:border-blue-500 dark:hover:border-sky-400 hover:text-blue-700 dark:hover:text-sky-300 active:scale-95 transition-all shrink-0 cursor-pointer`}
         >
           <Minus className="w-4 h-4" aria-hidden="true" />
@@ -129,7 +128,7 @@ export const MetrologyNumberField: React.FC<MetrologyNumberFieldProps> = ({
         <button
           type="button"
           onClick={() => handleStep(step)}
-          aria-label={`Увеличить «${plainLabel}» на ${step}`}
+          aria-label={`${tr('Збільшити', 'Увеличить')} «${plainLabel}» ${tr('на', 'на')} ${step}`}
           className={`${btnSizeClass} inline-flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 hover:border-blue-500 dark:hover:border-sky-400 hover:text-blue-700 dark:hover:text-sky-300 active:scale-95 transition-all shrink-0 cursor-pointer`}
         >
           <Plus className="w-4 h-4" aria-hidden="true" />
@@ -139,8 +138,8 @@ export const MetrologyNumberField: React.FC<MetrologyNumberFieldProps> = ({
           <button
             type="button"
             onClick={() => onChange(toggleNumericSign(value))}
-            aria-label={`Сменить знак «${plainLabel}» (±)`}
-            title="Сменить знак (+ / −)"
+            aria-label={`${tr('Змінити знак', 'Сменить знак')} «${plainLabel}» (±)`}
+            title={tr('Змінити знак (+ / −)', 'Сменить знак (+ / −)')}
             className={`${btnSizeClass} inline-flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-mono font-semibold text-slate-700 dark:text-slate-200 hover:border-blue-500 dark:hover:border-sky-400 hover:text-blue-700 dark:hover:text-sky-300 active:scale-95 transition-all shrink-0 cursor-pointer`}
           >
             ±
@@ -153,8 +152,8 @@ export const MetrologyNumberField: React.FC<MetrologyNumberFieldProps> = ({
           <button
             type="button"
             onClick={() => onChange(resetValue)}
-            aria-label={`Сбросить «${plainLabel}» к ${resetValue}`}
-            title={`Сбросить к ${resetValue}`}
+            aria-label={`${tr('Скинути', 'Сбросить')} «${plainLabel}» ${tr('до', 'к')} ${resetValue}`}
+            title={`${tr('Скинути до', 'Сбросить к')} ${resetValue}`}
             className="w-10 inline-flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 shrink-0 cursor-pointer"
           >
             <RotateCcw className="w-4 h-4" aria-hidden="true" />
@@ -162,7 +161,6 @@ export const MetrologyNumberField: React.FC<MetrologyNumberFieldProps> = ({
         )}
       </div>
 
-      {/* Optional Smooth Range Slider */}
       {slider && (
         <div className="pt-1 space-y-1">
           <input
@@ -172,7 +170,7 @@ export const MetrologyNumberField: React.FC<MetrologyNumberFieldProps> = ({
             step={slider.step}
             value={clampedSliderVal}
             onChange={(e) => onChange(e.target.value)}
-            aria-label={`Ползунок: ${plainLabel}`}
+            aria-label={`${tr('Повзунок', 'Ползунок')}: ${plainLabel}`}
             className="w-full h-2 rounded-lg appearance-none cursor-pointer bg-slate-200 dark:bg-slate-800 accent-blue-700 dark:accent-sky-400"
           />
           {(slider.minLabel || slider.maxLabel) && (
@@ -184,7 +182,6 @@ export const MetrologyNumberField: React.FC<MetrologyNumberFieldProps> = ({
         </div>
       )}
 
-      {/* Optional Fine & Coarse Quick Delta Buttons */}
       {quickDeltas && quickDeltas.length > 0 && (
         <div className="grid grid-cols-4 gap-1.5 pt-0.5">
           {quickDeltas.map((item) => (
@@ -192,7 +189,7 @@ export const MetrologyNumberField: React.FC<MetrologyNumberFieldProps> = ({
               key={item.label}
               type="button"
               onClick={() => handleStep(item.delta)}
-              aria-label={`Изменить «${plainLabel}» на ${item.label}`}
+              aria-label={`${tr('Змінити', 'Изменить')} «${plainLabel}» ${tr('на', 'на')} ${item.label}`}
               className="py-2 text-xs font-mono font-medium rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 hover:border-blue-500 dark:hover:border-sky-400 hover:text-blue-700 dark:hover:text-sky-300 active:scale-95 transition-all cursor-pointer"
             >
               {item.label}
