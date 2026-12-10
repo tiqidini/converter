@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { BookmarkPlus, Check } from 'lucide-react';
+import { BookmarkPlus, Check, ChevronDown, ChevronUp } from 'lucide-react';
 import {
   VswrInputMode,
   calculateVswrMetrics,
@@ -13,9 +13,11 @@ import { parseLocaleNumber } from '../utils/inputHelpers';
 import { JournalEntry } from '../types/history';
 import { CopyableMetric } from './CopyableMetric';
 import { MetrologyNumberField } from './MetrologyNumberField';
+import { MathText } from './MathText';
 import {
   EmcFieldStrengthDiagram,
-  VswrPowerAndWaveDiagram,
+  VswrPowerBar,
+  VswrStandingWaveDiagram,
 } from './MetrologyDiagrams';
 
 interface AntennaConverterProps {
@@ -95,12 +97,14 @@ export const AntennaConverter: React.FC<AntennaConverterProps> = ({ onSaveEntry 
   const [subTab, setSubTab] = useState<AntennaSubTab>('vswr');
   const [justSaved, setJustSaved] = useState(false);
 
-  // VSWR state
+  // VSWR state & disclosures
   const [vswrMode, setVswrMode] = useState<VswrInputMode>('vswr');
   const [vswrValStr, setVswrValStr] = useState<string>('1.5');
   const [sourceVswrStr, setSourceVswrStr] = useState<string>('1.2');
+  const [showSourceVswr, setShowSourceVswr] = useState(false);
+  const [showVswrDetails, setShowVswrDetails] = useState(false);
 
-  // RF Link / Friis state
+  // RF Link / Friis state & disclosures
   const [freqStr, setFreqStr] = useState<string>('2450');
   const [freqUnit, setFreqUnit] = useState<'mhz' | 'ghz'>('mhz');
   const [distStr, setDistStr] = useState<string>('1.0');
@@ -111,13 +115,16 @@ export const AntennaConverter: React.FC<AntennaConverterProps> = ({ onSaveEntry 
   const [rxGainStr, setRxGainStr] = useState<string>('12');
   const [rxLossStr, setRxLossStr] = useState<string>('1.5');
   const [apertureStr, setApertureStr] = useState<string>('0.4');
+  const [showLinkAdvanced, setShowLinkAdvanced] = useState(false);
+  const [showLinkDetails, setShowLinkDetails] = useState(false);
 
-  // Antenna Factor & Field Strength state
+  // Antenna Factor & Field Strength state & disclosures
   const [afFreqStr, setAfFreqStr] = useState<string>('100');
   const [afMode, setAfMode] = useState<'gain_dbi' | 'af_db_m'>('gain_dbi');
   const [afValueStr, setAfValueStr] = useState<string>('2.15');
   const [rxDbuvStr, setRxDbuvStr] = useState<string>('65');
   const [afZ0, setAfZ0] = useState<number>(50);
+  const [showFieldDetails, setShowFieldDetails] = useState(false);
 
   const vswrCfg = getVswrInputConfig(vswrMode);
 
@@ -203,11 +210,11 @@ export const AntennaConverter: React.FC<AntennaConverterProps> = ({ onSaveEntry 
     triggerSaved();
   };
 
-  // Generate SVG VSWR curve (compact 420x218 viewBox for crisp mobile + desktop rendering)
+  // Generate SVG VSWR curve (420x218 viewBox)
   const vswrCurvePath = useMemo(() => {
     const pts: string[] = [];
     for (let i = 0; i <= 72; i++) {
-      const v = 1.04 + (i / 72) * 3.96; // 1.04 to 5.0
+      const v = 1.04 + (i / 72) * 3.96;
       const g = (v - 1) / (v + 1);
       const rl = Math.min(36, -20 * Math.log10(g));
       const x = 52 + ((v - 1) / 4) * 348;
@@ -238,18 +245,18 @@ export const AntennaConverter: React.FC<AntennaConverterProps> = ({ onSaveEntry 
 
     const s1 = pTx;
     const s2 = s1 - lTx;
-    const s3 = s2 + gTx; // EIRP
-    const s4 = s3 - linkResult.fsplDb; // At RX antenna
+    const s3 = s2 + gTx;
+    const s4 = s3 - linkResult.fsplDb;
     const s5 = s4 + gRx;
-    const s6 = s5 - lRx; // Prx
+    const s6 = s5 - lRx;
 
     return [
-      { label: 'P_tx', val: s1 },
-      { label: '−L_tx', val: s2 },
-      { label: 'EIRP', val: s3 },
-      { label: '−FSPL', val: s4 },
-      { label: '+G_rx', val: s5 },
-      { label: 'P_rx', val: s6 },
+      { id: 'ptx', base: 'P', sub: 'tx', val: s1 },
+      { id: 'ltx', base: '−L', sub: 'tx', val: s2 },
+      { id: 'eirp', base: 'EIRP', sub: '', val: s3 },
+      { id: 'fspl', base: '−FSPL', sub: '', val: s4 },
+      { id: 'grx', base: '+G', sub: 'rx', val: s5 },
+      { id: 'prx', base: 'P', sub: 'rx', val: s6 },
     ];
   }, [linkResult, txPowerStr, txLossStr, txGainStr, rxGainStr, rxLossStr]);
 
@@ -284,7 +291,7 @@ export const AntennaConverter: React.FC<AntennaConverterProps> = ({ onSaveEntry 
               role="tab"
               aria-selected={subTab === t.id}
               onClick={() => setSubTab(t.id)}
-              className={`flex-1 sm:flex-initial px-3 py-2 text-xs sm:text-sm font-medium rounded-md transition-colors text-center cursor-pointer ${
+              className={`flex-1 sm:flex-initial px-3 py-2 text-xs sm:text-sm font-medium rounded-md transition-colors text-center whitespace-nowrap cursor-pointer ${
                 subTab === t.id
                   ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-sky-400 shadow-xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
@@ -305,7 +312,7 @@ export const AntennaConverter: React.FC<AntennaConverterProps> = ({ onSaveEntry 
                 htmlFor="vswr-mode"
                 className="block text-sm font-medium text-slate-700 dark:text-slate-300"
               >
-                Входной параметр согласования
+                Входной параметр
               </label>
               <select
                 id="vswr-mode"
@@ -334,46 +341,50 @@ export const AntennaConverter: React.FC<AntennaConverterProps> = ({ onSaveEntry 
               </select>
             </div>
 
-            <div className="space-y-2.5">
-              <MetrologyNumberField
-                id="vswr-input"
-                label={vswrCfg.label}
-                value={vswrValStr}
-                onChange={setVswrValStr}
-                step={vswrCfg.step}
-                min={vswrCfg.min}
-                max={vswrCfg.max}
-                slider={vswrCfg.slider}
-                helpKey={vswrCfg.helpKey}
-                size="lg"
-              />
-              {vswrMode === 'vswr' && (
-                <div className="flex flex-wrap gap-1.5">
-                  {['1.05', '1.20', '1.50', '2.00', '3.00'].map((p) => (
-                    <button
-                      key={p}
-                      type="button"
-                      onClick={() => setVswrValStr(p)}
-                      className="px-2.5 py-1 text-xs font-mono rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:border-blue-500 dark:hover:border-sky-400 cursor-pointer"
-                    >
-                      {p.replace('.', ',')}
-                    </button>
-                  ))}
+            <MetrologyNumberField
+              id="vswr-input"
+              label={vswrCfg.label}
+              value={vswrValStr}
+              onChange={setVswrValStr}
+              step={vswrCfg.step}
+              min={vswrCfg.min}
+              max={vswrCfg.max}
+              slider={vswrCfg.slider}
+              helpKey={vswrCfg.helpKey}
+              size="lg"
+            />
+
+            {/* Optional Source VSWR disclosure */}
+            <div className="pt-3 border-t border-slate-200 dark:border-slate-800">
+              <button
+                type="button"
+                aria-expanded={showSourceVswr}
+                onClick={() => setShowSourceVswr((prev) => !prev)}
+                className="w-full flex items-center justify-between gap-2 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-blue-700 dark:hover:text-sky-400 transition-colors cursor-pointer"
+              >
+                <span>Дополнительно: КСВН источника</span>
+                {showSourceVswr ? (
+                  <ChevronUp className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
+                ) : (
+                  <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
+                )}
+              </button>
+
+              {showSourceVswr && (
+                <div className="pt-3">
+                  <MetrologyNumberField
+                    id="source-vswr-input"
+                    label="КСВН источника (генератора)"
+                    value={sourceVswrStr}
+                    onChange={setSourceVswrStr}
+                    step={0.05}
+                    min={1}
+                    size="sm"
+                    slider={{ min: 1, max: 3, step: 0.05, minLabel: '1,00', maxLabel: '3,00' }}
+                    helpKey="source_vswr"
+                  />
                 </div>
               )}
-            </div>
-
-            <div className="pt-4 border-t border-slate-200 dark:border-slate-800">
-              <MetrologyNumberField
-                id="source-vswr-input"
-                label="КСВН источника (генератора)"
-                value={sourceVswrStr}
-                onChange={setSourceVswrStr}
-                step={0.05}
-                min={1}
-                slider={{ min: 1, max: 3, step: 0.05, minLabel: '1,00', maxLabel: '3,00' }}
-                helpKey="source_vswr"
-              />
             </div>
 
             <button
@@ -404,7 +415,7 @@ export const AntennaConverter: React.FC<AntennaConverterProps> = ({ onSaveEntry 
               </div>
             ) : (
               <>
-                {/* Text-first Match State Assessment */}
+                {/* Hero Match State Assessment */}
                 <div className="flex flex-wrap items-center justify-between gap-4 pb-5 border-b border-slate-200 dark:border-slate-800">
                   <div className="flex items-baseline gap-3">
                     <span className="text-3xl font-mono tabular-nums font-bold text-slate-900 dark:text-slate-50">
@@ -424,122 +435,14 @@ export const AntennaConverter: React.FC<AntennaConverterProps> = ({ onSaveEntry 
                   </div>
                 </div>
 
-                {/* Forward vs Reflected Power Split & Standing Wave Envelope */}
-                <VswrPowerAndWaveDiagram
-                  vswr={vswrResult.vswr}
-                  gamma={vswrResult.gamma}
+                {/* Clean Forward vs Reflected Power Bar */}
+                <VswrPowerBar
                   transmittedPct={vswrResult.transmittedPowerPct}
                   reflectedPct={vswrResult.reflectedPowerPct}
                 />
 
-                {/* SVG Return Loss vs VSWR Precision Curve */}
-                <div className="pb-5 border-b border-slate-200 dark:border-slate-800">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-slate-600 dark:text-slate-300 mb-3">
-                    <span className="font-semibold text-slate-800 dark:text-slate-100">
-                      Характеристика обратных потерь RL (дБ) от КСВН
-                    </span>
-                    <span className="font-mono tabular-nums text-blue-700 dark:text-sky-400 font-semibold">
-                      КСВН {formatMetrologyNumber(vswrResult.vswr, 2)} · RL{' '}
-                      {formatMetrologyNumber(vswrResult.returnLossDb, 2)} дБ
-                    </span>
-                  </div>
-                  <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-[#080C14] p-3">
-                    <svg
-                      viewBox="0 0 420 218"
-                      className="w-full h-52 sm:h-56 block cursor-crosshair"
-                      role="img"
-                      aria-label="График зависимости обратных потерь от КСВН"
-                    >
-                      {/* Horizontal Grid Lines (0, 10, 20, 30 dB) */}
-                      {[0, 10, 20, 30].map((db) => {
-                        const y = 184 - (db / 36) * 160;
-                        return (
-                          <g key={db}>
-                            <line
-                              x1="52"
-                              y1={y}
-                              x2="400"
-                              y2={y}
-                              className="stroke-slate-200 dark:stroke-slate-800"
-                              strokeWidth="1.2"
-                            />
-                            <text
-                              x="44"
-                              y={y + 4}
-                              textAnchor="end"
-                              className="fill-slate-600 dark:fill-slate-300 text-[12px] font-mono"
-                            >
-                              {db} дБ
-                            </text>
-                          </g>
-                        );
-                      })}
-                      {/* Vertical Grid Lines (VSWR 1, 2, 3, 4, 5) */}
-                      {[1, 2, 3, 4, 5].map((v) => {
-                        const x = 52 + ((v - 1) / 4) * 348;
-                        return (
-                          <g key={v}>
-                            <line
-                              x1={x}
-                              y1="20"
-                              x2={x}
-                              y2="184"
-                              className="stroke-slate-200 dark:stroke-slate-800"
-                              strokeWidth="1.2"
-                            />
-                            <text
-                              x={x}
-                              y="206"
-                              textAnchor="middle"
-                              className="fill-slate-600 dark:fill-slate-300 text-[12px] font-mono"
-                            >
-                              {v},0
-                            </text>
-                          </g>
-                        );
-                      })}
-                      {/* Curve */}
-                      <path
-                        d={vswrCurvePath}
-                        fill="none"
-                        className="stroke-blue-700 dark:stroke-sky-400"
-                        strokeWidth="3"
-                      />
-                      {/* Active crosshair */}
-                      {vswrDotCoords && (
-                        <g>
-                          <line
-                            x1={vswrDotCoords.x}
-                            y1="20"
-                            x2={vswrDotCoords.x}
-                            y2="184"
-                            className="stroke-blue-600/55 dark:stroke-sky-400/55"
-                            strokeWidth="1.25"
-                            strokeDasharray="4 3"
-                          />
-                          <line
-                            x1="52"
-                            y1={vswrDotCoords.y}
-                            x2="400"
-                            y2={vswrDotCoords.y}
-                            className="stroke-blue-600/55 dark:stroke-sky-400/55"
-                            strokeWidth="1.25"
-                            strokeDasharray="4 3"
-                          />
-                          <circle
-                            cx={vswrDotCoords.x}
-                            cy={vswrDotCoords.y}
-                            r="6.5"
-                            className="fill-blue-700 dark:fill-sky-400 stroke-white dark:stroke-slate-900"
-                            strokeWidth="2.5"
-                          />
-                        </g>
-                      )}
-                    </svg>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 divide-y md:divide-y-0 divide-slate-100 dark:divide-slate-800">
+                {/* 4 Core VSWR Metrics Upfront */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8">
                   <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
                     <CopyableMetric
                       label="Обратные потери (RL)"
@@ -553,36 +456,164 @@ export const AntennaConverter: React.FC<AntennaConverterProps> = ({ onSaveEntry 
                       unit=""
                       helpKey="gamma"
                     />
+                  </div>
+                  <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
                     <CopyableMetric
                       label="Потери рассогласования (ML)"
                       value={formatMetrologyNumber(vswrResult.mismatchLossDb, 3)}
                       unit="дБ"
                       helpKey="mismatch_loss"
                     />
-                  </div>
-                  <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
                     <CopyableMetric
                       label="Отражённая мощность"
                       value={formatMetrologyNumber(vswrResult.reflectedPowerPct, 2)}
                       unit="%"
                     />
-                    <CopyableMetric
-                      label="Прошедшая мощность"
-                      value={formatMetrologyNumber(vswrResult.transmittedPowerPct, 2)}
-                      unit="%"
-                    />
-                    <CopyableMetric
-                      label="Погрешность рассогласования"
-                      value={
-                        vswrResult.mismatchUncertaintyUpperDb !== null &&
-                        vswrResult.mismatchUncertaintyLowerDb !== null
-                          ? `${formatSignedDb(vswrResult.mismatchUncertaintyUpperDb, 3)} / ${formatSignedDb(vswrResult.mismatchUncertaintyLowerDb, 3)}`
-                          : '—'
-                      }
-                      unit="дБ"
-                      helpKey="source_vswr"
-                    />
                   </div>
+                </div>
+
+                {/* Expandable Technical Curves & Source Mismatch */}
+                <div className="pt-2 border-t border-slate-200 dark:border-slate-800">
+                  <button
+                    type="button"
+                    aria-expanded={showVswrDetails}
+                    onClick={() => setShowVswrDetails((prev) => !prev)}
+                    className="w-full flex items-center justify-between gap-2 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/70 transition-colors cursor-pointer"
+                  >
+                    <span>Графики стоячей волны, кривой RL и рассогласование</span>
+                    {showVswrDetails ? (
+                      <ChevronUp className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
+                    ) : (
+                      <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
+                    )}
+                  </button>
+
+                  {showVswrDetails && (
+                    <div className="mt-4 space-y-5">
+                      <VswrStandingWaveDiagram vswr={vswrResult.vswr} gamma={vswrResult.gamma} />
+
+                      <div>
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm text-slate-600 dark:text-slate-300 mb-2">
+                          <span className="font-semibold text-slate-800 dark:text-slate-100">
+                            Кривая обратных потерь RL (дБ) от КСВН
+                          </span>
+                          <span className="font-mono tabular-nums text-blue-700 dark:text-sky-400 font-semibold">
+                            КСВН {formatMetrologyNumber(vswrResult.vswr, 2)} · RL{' '}
+                            {formatMetrologyNumber(vswrResult.returnLossDb, 2)} дБ
+                          </span>
+                        </div>
+                        <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-[#080C14] p-3">
+                          <svg
+                            viewBox="0 0 420 218"
+                            className="w-full h-52 sm:h-56 block cursor-crosshair"
+                            role="img"
+                            aria-label="График зависимости обратных потерь от КСВН"
+                          >
+                            {[0, 10, 20, 30].map((db) => {
+                              const y = 184 - (db / 36) * 160;
+                              return (
+                                <g key={db}>
+                                  <line
+                                    x1="52"
+                                    y1={y}
+                                    x2="400"
+                                    y2={y}
+                                    className="stroke-slate-200 dark:stroke-slate-800"
+                                    strokeWidth="1.2"
+                                  />
+                                  <text
+                                    x="44"
+                                    y={y + 4}
+                                    textAnchor="end"
+                                    className="fill-slate-600 dark:fill-slate-300 text-[12px] font-mono"
+                                  >
+                                    {db} дБ
+                                  </text>
+                                </g>
+                              );
+                            })}
+                            {[1, 2, 3, 4, 5].map((v) => {
+                              const x = 52 + ((v - 1) / 4) * 348;
+                              return (
+                                <g key={v}>
+                                  <line
+                                    x1={x}
+                                    y1="20"
+                                    x2={x}
+                                    y2="184"
+                                    className="stroke-slate-200 dark:stroke-slate-800"
+                                    strokeWidth="1.2"
+                                  />
+                                  <text
+                                    x={x}
+                                    y="206"
+                                    textAnchor="middle"
+                                    className="fill-slate-600 dark:fill-slate-300 text-[12px] font-mono"
+                                  >
+                                    {v},0
+                                  </text>
+                                </g>
+                              );
+                            })}
+                            <path
+                              d={vswrCurvePath}
+                              fill="none"
+                              className="stroke-blue-700 dark:stroke-sky-400"
+                              strokeWidth="3"
+                            />
+                            {vswrDotCoords && (
+                              <g>
+                                <line
+                                  x1={vswrDotCoords.x}
+                                  y1="20"
+                                  x2={vswrDotCoords.x}
+                                  y2="184"
+                                  className="stroke-blue-600/55 dark:stroke-sky-400/55"
+                                  strokeWidth="1.25"
+                                  strokeDasharray="4 3"
+                                />
+                                <line
+                                  x1="52"
+                                  y1={vswrDotCoords.y}
+                                  x2="400"
+                                  y2={vswrDotCoords.y}
+                                  className="stroke-blue-600/55 dark:stroke-sky-400/55"
+                                  strokeWidth="1.25"
+                                  strokeDasharray="4 3"
+                                />
+                                <circle
+                                  cx={vswrDotCoords.x}
+                                  cy={vswrDotCoords.y}
+                                  r="6.5"
+                                  className="fill-blue-700 dark:fill-sky-400 stroke-white dark:stroke-slate-900"
+                                  strokeWidth="2.5"
+                                />
+                              </g>
+                            )}
+                          </svg>
+                        </div>
+                      </div>
+
+                      <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                        <CopyableMetric
+                          label="Прошедшая мощность"
+                          value={formatMetrologyNumber(vswrResult.transmittedPowerPct, 2)}
+                          unit="%"
+                        />
+                        <CopyableMetric
+                          label="Погрешность рассогласования с источником"
+                          value={
+                            vswrResult.mismatchUncertaintyUpperDb !== null &&
+                            vswrResult.mismatchUncertaintyLowerDb !== null
+                              ? `${formatSignedDb(vswrResult.mismatchUncertaintyUpperDb, 3)} / ${formatSignedDb(vswrResult.mismatchUncertaintyLowerDb, 3)}`
+                              : '—'
+                          }
+                          unit="дБ"
+                          helpKey="source_vswr"
+                        />
+                      </div>
+                    </div>
+                  )}
                 </div>
               </>
             )}
@@ -660,7 +691,6 @@ export const AntennaConverter: React.FC<AntennaConverterProps> = ({ onSaveEntry 
                 step={1}
                 allowNegative
                 size="sm"
-                slider={{ min: 0, max: 35, step: 0.5, minLabel: '0 дБи', maxLabel: '35 дБи' }}
               />
 
               <MetrologyNumberField
@@ -672,43 +702,60 @@ export const AntennaConverter: React.FC<AntennaConverterProps> = ({ onSaveEntry 
                 step={1}
                 allowNegative
                 size="sm"
-                slider={{ min: 0, max: 35, step: 0.5, minLabel: '0 дБи', maxLabel: '35 дБи' }}
               />
+            </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3">
-                <MetrologyNumberField
-                  id="tx-loss"
-                  label="Потери фидера TX"
-                  unitLabel="дБ"
-                  value={txLossStr}
-                  onChange={setTxLossStr}
-                  step={0.5}
-                  min={0}
-                  size="sm"
-                />
-                <MetrologyNumberField
-                  id="rx-loss"
-                  label="Потери фидера RX"
-                  unitLabel="дБ"
-                  value={rxLossStr}
-                  onChange={setRxLossStr}
-                  step={0.5}
-                  min={0}
-                  size="sm"
-                />
-              </div>
+            {/* Optional Cables & Aperture */}
+            <div className="pt-3 border-t border-slate-200 dark:border-slate-800">
+              <button
+                type="button"
+                aria-expanded={showLinkAdvanced}
+                onClick={() => setShowLinkAdvanced((prev) => !prev)}
+                className="w-full flex items-center justify-between gap-2 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-blue-700 dark:hover:text-sky-400 transition-colors cursor-pointer"
+              >
+                <span>Дополнительно: кабели и апертура</span>
+                {showLinkAdvanced ? (
+                  <ChevronUp className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
+                ) : (
+                  <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
+                )}
+              </button>
 
-              <MetrologyNumberField
-                id="aperture-d"
-                label="Размер апертуры D"
-                unitLabel="м"
-                value={apertureStr}
-                onChange={setApertureStr}
-                step={0.1}
-                min={0.01}
-                size="sm"
-                helpKey="far_field"
-              />
+              {showLinkAdvanced && (
+                <div className="pt-3 space-y-3">
+                  <MetrologyNumberField
+                    id="tx-loss"
+                    label="Потери фидера TX"
+                    unitLabel="дБ"
+                    value={txLossStr}
+                    onChange={setTxLossStr}
+                    step={0.5}
+                    min={0}
+                    size="sm"
+                  />
+                  <MetrologyNumberField
+                    id="rx-loss"
+                    label="Потери фидера RX"
+                    unitLabel="дБ"
+                    value={rxLossStr}
+                    onChange={setRxLossStr}
+                    step={0.5}
+                    min={0}
+                    size="sm"
+                  />
+                  <MetrologyNumberField
+                    id="aperture-d"
+                    label="Размер апертуры D"
+                    unitLabel="м"
+                    value={apertureStr}
+                    onChange={setApertureStr}
+                    step={0.1}
+                    min={0.01}
+                    size="sm"
+                    helpKey="far_field"
+                  />
+                </div>
+              )}
             </div>
 
             <button
@@ -763,7 +810,7 @@ export const AntennaConverter: React.FC<AntennaConverterProps> = ({ onSaveEntry 
                   </div>
                   <div>
                     <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                      Мощность на приёмнике P_rx
+                      <MathText text="Мощность на приёмнике P_rx" />
                     </div>
                     <div className="mt-1 flex items-baseline gap-1.5">
                       <span className="text-2xl font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-50">
@@ -775,7 +822,7 @@ export const AntennaConverter: React.FC<AntennaConverterProps> = ({ onSaveEntry 
                 </div>
 
                 {/* Link Budget Profile SVG */}
-                <div className="pb-5 border-b border-slate-200 dark:border-slate-800">
+                <div>
                   <div className="text-sm font-semibold text-slate-800 dark:text-slate-100 mb-3">
                     Профиль уровня сигнала по радиолинии (дБм)
                   </div>
@@ -816,7 +863,7 @@ export const AntennaConverter: React.FC<AntennaConverterProps> = ({ onSaveEntry 
                               strokeWidth="3"
                             />
                             {coords.map((c) => (
-                              <g key={c.label}>
+                              <g key={c.id}>
                                 <line
                                   x1={c.x}
                                   y1={c.y}
@@ -843,11 +890,16 @@ export const AntennaConverter: React.FC<AntennaConverterProps> = ({ onSaveEntry 
                                 </text>
                                 <text
                                   x={c.x}
-                                  y="182"
+                                  y="181"
                                   textAnchor="middle"
                                   className="fill-slate-600 dark:fill-slate-300 text-[11.5px] font-mono"
                                 >
-                                  {c.label}
+                                  {c.base}
+                                  {c.sub && (
+                                    <tspan dy="3" fontSize="9">
+                                      {c.sub}
+                                    </tspan>
+                                  )}
                                 </text>
                               </g>
                             ))}
@@ -858,45 +910,64 @@ export const AntennaConverter: React.FC<AntennaConverterProps> = ({ onSaveEntry 
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6">
-                  <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
-                    <CopyableMetric
-                      label="Длина волны λ"
-                      value={formatMetricWithPrefix(linkResult.wavelengthM, 'м').formatted}
-                      unit={formatMetricWithPrefix(linkResult.wavelengthM, 'м').unit}
-                    />
-                    <CopyableMetric
-                      label="Четвертьволновой вибратор (λ / 4)"
-                      value={formatMetricWithPrefix(linkResult.quarterWaveM, 'м').formatted}
-                      unit={formatMetricWithPrefix(linkResult.quarterWaveM, 'м').unit}
-                    />
-                    <CopyableMetric
-                      label="ЭИИМ в ваттах"
-                      value={formatMetricWithPrefix(linkResult.eirpWatts, 'Вт').formatted}
-                      unit={formatMetricWithPrefix(linkResult.eirpWatts, 'Вт').unit}
-                      helpKey="eirp_erp"
-                    />
-                  </div>
-                  <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
-                    <CopyableMetric
-                      label="ЭИМ (ERP, относ. диполя)"
-                      value={formatSignedDb(linkResult.erpDbm, 2)}
-                      unit="дБм"
-                      helpKey="eirp_erp"
-                    />
-                    <CopyableMetric
-                      label="Граница дальней зоны (2D²/λ)"
-                      value={formatMetrologyNumber(linkResult.farFieldM, 2)}
-                      unit="м"
-                      helpKey="far_field"
-                    />
-                    <CopyableMetric
-                      label="Радиус 1-й зоны Френеля (центр)"
-                      value={formatMetrologyNumber(linkResult.fresnelRadiusM, 2)}
-                      unit="м"
-                      helpKey="fresnel_zone"
-                    />
-                  </div>
+                {/* Expandable Secondary Link Parameters */}
+                <div className="pt-2 border-t border-slate-200 dark:border-slate-800">
+                  <button
+                    type="button"
+                    aria-expanded={showLinkDetails}
+                    onClick={() => setShowLinkDetails((prev) => !prev)}
+                    className="w-full flex items-center justify-between gap-2 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/70 transition-colors cursor-pointer"
+                  >
+                    <span>Подробные параметры трассы (λ, ERP, дальняя зона, Френель)</span>
+                    {showLinkDetails ? (
+                      <ChevronUp className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
+                    ) : (
+                      <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
+                    )}
+                  </button>
+
+                  {showLinkDetails && (
+                    <div className="mt-3 grid grid-cols-1 md:grid-cols-2 gap-x-6">
+                      <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                        <CopyableMetric
+                          label="Длина волны λ"
+                          value={formatMetricWithPrefix(linkResult.wavelengthM, 'м').formatted}
+                          unit={formatMetricWithPrefix(linkResult.wavelengthM, 'м').unit}
+                        />
+                        <CopyableMetric
+                          label="Четвертьволновой вибратор (λ / 4)"
+                          value={formatMetricWithPrefix(linkResult.quarterWaveM, 'м').formatted}
+                          unit={formatMetricWithPrefix(linkResult.quarterWaveM, 'м').unit}
+                        />
+                        <CopyableMetric
+                          label="ЭИИМ в ваттах"
+                          value={formatMetricWithPrefix(linkResult.eirpWatts, 'Вт').formatted}
+                          unit={formatMetricWithPrefix(linkResult.eirpWatts, 'Вт').unit}
+                          helpKey="eirp_erp"
+                        />
+                      </div>
+                      <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                        <CopyableMetric
+                          label="ЭИМ (ERP, относ. диполя)"
+                          value={formatSignedDb(linkResult.erpDbm, 2)}
+                          unit="дБм"
+                          helpKey="eirp_erp"
+                        />
+                        <CopyableMetric
+                          label="Граница дальней зоны (2D²/λ)"
+                          value={formatMetrologyNumber(linkResult.farFieldM, 2)}
+                          unit="м"
+                          helpKey="far_field"
+                        />
+                        <CopyableMetric
+                          label="Радиус 1-й зоны Френеля (центр)"
+                          value={formatMetrologyNumber(linkResult.fresnelRadiusM, 2)}
+                          unit="м"
+                          helpKey="fresnel_zone"
+                        />
+                      </div>
+                    </div>
+                  )}
                 </div>
               </>
             )}
@@ -972,7 +1043,7 @@ export const AntennaConverter: React.FC<AntennaConverterProps> = ({ onSaveEntry 
 
             <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800">
               <span className="text-xs font-medium text-slate-600 dark:text-slate-400">
-                Входной импеданс приёмника
+                Входной импеданс
               </span>
               <div className="flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-800">
                 {[50, 75].map((z) => (
@@ -1048,7 +1119,7 @@ export const AntennaConverter: React.FC<AntennaConverterProps> = ({ onSaveEntry 
                     </div>
                     <div className="mt-1.5 flex items-baseline gap-1.5">
                       <span className="text-2xl sm:text-3xl font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-50">
-                        {formatMetricWithPrefix(fieldResult.fieldStrengthVPerM, 'В/м').formatted}
+                        <MathText text={formatMetricWithPrefix(fieldResult.fieldStrengthVPerM, 'В/м').formatted} />
                       </span>
                       <span className="text-xs font-mono text-slate-500 dark:text-slate-400">
                         {formatMetricWithPrefix(fieldResult.fieldStrengthVPerM, 'В/м').unit}
@@ -1063,34 +1134,55 @@ export const AntennaConverter: React.FC<AntennaConverterProps> = ({ onSaveEntry 
                   fieldStrengthVPerM={fieldResult.fieldStrengthVPerM}
                 />
 
-                <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
-                  <CopyableMetric
-                    label="Коэффициент усиления антенны (G)"
-                    value={formatSignedDb(fieldResult.gainDbi, 2)}
-                    unit="дБи"
-                    helpKey="antenna_factor"
-                  />
-                  <CopyableMetric
-                    label="Эффективная площадь раскрыва (A_e)"
-                    value={formatMetrologyNumber(fieldResult.effectiveApertureM2, 5)}
-                    unit="м²"
-                    subtext={`${formatMetrologyNumber(fieldResult.effectiveApertureM2 * 1e4, 2)} см²`}
-                    helpKey="effective_aperture"
-                  />
-                  <CopyableMetric
-                    label="Плотность потока мощности (S = E² / 377)"
-                    value={formatMetricWithPrefix(fieldResult.powerDensityWPerM2, 'Вт/м²').formatted}
-                    unit={formatMetricWithPrefix(fieldResult.powerDensityWPerM2, 'Вт/м²').unit}
-                    subtext={`${formatMetrologyNumber(fieldResult.powerDensityWPerM2 * 100, 4)} мкВт/см²`}
-                    helpKey="field_strength"
-                  />
-                </div>
+                {/* Expandable Secondary Antenna & Field Details */}
+                <div className="pt-2 border-t border-slate-200 dark:border-slate-800">
+                  <button
+                    type="button"
+                    aria-expanded={showFieldDetails}
+                    onClick={() => setShowFieldDetails((prev) => !prev)}
+                    className="w-full flex items-center justify-between gap-2 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/70 transition-colors cursor-pointer"
+                  >
+                    <span>
+                      <MathText text="Подробные параметры антенны и поля (G, A_e, S)" />
+                    </span>
+                    {showFieldDetails ? (
+                      <ChevronUp className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
+                    ) : (
+                      <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
+                    )}
+                  </button>
 
-                <p className="text-xs text-slate-500 dark:text-slate-400 pt-4 border-t border-slate-100 dark:border-slate-800 leading-relaxed">
-                  Примечание для испытаний по ЭМС (CISPR 16 / ГОСТ Р 51318): при наличии
-                  измерительного кабеля с затуханием L_каб (дБ) полная формула напряжённости
-                  поля принимает вид E = U_пр + AF + L_каб.
-                </p>
+                  {showFieldDetails && (
+                    <div className="mt-3 space-y-4">
+                      <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                        <CopyableMetric
+                          label="Коэффициент усиления антенны (G)"
+                          value={formatSignedDb(fieldResult.gainDbi, 2)}
+                          unit="дБи"
+                          helpKey="antenna_factor"
+                        />
+                        <CopyableMetric
+                          label="Эффективная площадь раскрыва (A_e)"
+                          value={formatMetrologyNumber(fieldResult.effectiveApertureM2, 5)}
+                          unit="м²"
+                          subtext={`${formatMetrologyNumber(fieldResult.effectiveApertureM2 * 1e4, 2)} см²`}
+                          helpKey="effective_aperture"
+                        />
+                        <CopyableMetric
+                          label="Плотность потока мощности (S = E² / 377)"
+                          value={formatMetricWithPrefix(fieldResult.powerDensityWPerM2, 'Вт/м²').formatted}
+                          unit={formatMetricWithPrefix(fieldResult.powerDensityWPerM2, 'Вт/м²').unit}
+                          subtext={`${formatMetrologyNumber(fieldResult.powerDensityWPerM2 * 100, 4)} мкВт/см²`}
+                          helpKey="field_strength"
+                        />
+                      </div>
+
+                      <p className="text-xs text-slate-500 dark:text-slate-400 pt-3 border-t border-slate-100 dark:border-slate-800 leading-relaxed">
+                        <MathText text="Примечание для испытаний по ЭМС (CISPR 16 / ГОСТ Р 51318): при наличии измерительного кабеля с затуханием L_каб (дБ) полная формула напряжённости поля принимает вид E = U_пр + AF + L_каб." />
+                      </p>
+                    </div>
+                  )}
+                </div>
               </>
             )}
           </div>

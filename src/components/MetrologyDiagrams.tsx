@@ -1,7 +1,6 @@
 import React, { useMemo } from 'react';
 import {
   EMC_FIELD_LANDMARKS,
-  RF_POWER_BENCHMARKS,
   calculateRssVarianceShares,
   classifyEmcFieldLevel,
   classifyRfPowerLevel,
@@ -12,19 +11,11 @@ import {
   formatMetrologyNumber,
   formatSignedDb,
 } from '../utils/metrology';
+import { MathText } from './MathText';
 
 /* ==========================================================================
-   1. RF Power Benchmark Scale + Sine-Wave Voltage Geometry (Mobile-First Crisp)
+   1. RF Power Level Scale & Optional Sine-Wave Voltage Diagram
    ========================================================================== */
-
-interface RfLevelVisualizerProps {
-  dbm: number;
-  vRms: number;
-  vPeak: number;
-  vPp: number;
-  impedanceOhm: number;
-  onSelectDbm?: (dbm: number) => void;
-}
 
 const ZONE_TONE_CLASSES = {
   slate: 'text-slate-600 dark:text-slate-300',
@@ -34,23 +25,94 @@ const ZONE_TONE_CLASSES = {
   rose: 'text-rose-700 dark:text-rose-400',
 } as const;
 
-export const RfLevelVisualizer: React.FC<RfLevelVisualizerProps> = ({
-  dbm,
-  vRms,
-  vPeak,
-  vPp,
-  impedanceOhm,
-  onSelectDbm,
-}) => {
+export const RfLevelScale: React.FC<{ dbm: number }> = ({ dbm }) => {
   const clampedDbm = Math.max(-120, Math.min(60, dbm));
   const pointerPct = ((clampedDbm + 120) / 180) * 100;
   const summary = useMemo(() => classifyRfPowerLevel(dbm), [dbm]);
 
+  return (
+    <div className="rounded-xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/70 dark:bg-[#080C14] p-4 space-y-3">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+        <span className="text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-100">
+          Ориентир уровня сигнала
+        </span>
+        <span className={`text-xs font-medium ${ZONE_TONE_CLASSES[summary.tone]}`}>
+          {summary.zoneLabel}
+        </span>
+      </div>
+
+      {/* Clean Logarithmic Gauge Track */}
+      <div className="space-y-1.5 pt-1">
+        <div
+          className="relative h-4 rounded-full bg-slate-200 dark:bg-slate-800"
+          role="img"
+          aria-label={`Шкала мощности: ${formatSignedDb(dbm)} дБм, ближайший ориентир ${summary.nearestBenchmark.shortLabel}`}
+        >
+          <div className="absolute inset-0 rounded-full overflow-hidden flex">
+            <div style={{ width: '16.67%' }} className="bg-slate-300/80 dark:bg-slate-700/80 h-full" />
+            <div style={{ width: '33.33%' }} className="bg-sky-400/35 dark:bg-sky-500/25 h-full" />
+            <div style={{ width: '27.78%' }} className="bg-blue-600/30 dark:bg-blue-500/30 h-full" />
+            <div style={{ width: '11.11%' }} className="bg-amber-500/40 dark:bg-amber-400/30 h-full" />
+            <div style={{ width: '11.11%' }} className="bg-rose-500/40 dark:bg-rose-500/35 h-full" />
+          </div>
+
+          <div
+            style={{ width: `${Math.max(2, pointerPct)}%` }}
+            className="absolute left-0 top-0.5 bottom-0.5 rounded-full bg-blue-700 dark:bg-sky-400 transition-all duration-200"
+          />
+
+          <div
+            style={{ left: `${pointerPct}%` }}
+            className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-4 h-4 rounded-full bg-blue-700 dark:bg-sky-400 border-2 border-white dark:border-slate-900 shadow-sm transition-all duration-200"
+          />
+        </div>
+
+        <div className="relative h-4 text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+          <span className="absolute left-0">−120</span>
+          <span className="absolute left-1/3 -translate-x-1/2">−60</span>
+          <span className="absolute left-2/3 -translate-x-1/2 font-semibold text-slate-800 dark:text-slate-100">
+            0 дБм
+          </span>
+          <span className="absolute right-0">+60</span>
+        </div>
+      </div>
+
+      {/* Single Calm Nearest Benchmark Line */}
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-300 pt-1">
+        <span>
+          Ближайший ориентир:{' '}
+          <strong className="font-semibold text-slate-900 dark:text-slate-50">
+            {summary.nearestBenchmark.shortLabel}
+          </strong>{' '}
+          <span className="text-slate-500 dark:text-slate-400">
+            ({summary.nearestBenchmark.dbm > 0 ? `+${summary.nearestBenchmark.dbm}` : summary.nearestBenchmark.dbm} дБм)
+          </span>
+        </span>
+        <span className="font-mono tabular-nums font-semibold text-blue-700 dark:text-sky-400">
+          Δ = {formatSignedDb(summary.deltaFromNearestDb, 1)} дБ
+        </span>
+      </div>
+    </div>
+  );
+};
+
+interface RfVoltageSineDiagramProps {
+  vRms: number;
+  vPeak: number;
+  vPp: number;
+  impedanceOhm: number;
+}
+
+export const RfVoltageSineDiagram: React.FC<RfVoltageSineDiagramProps> = ({
+  vRms,
+  vPeak,
+  vPp,
+  impedanceOhm,
+}) => {
   const vPeakFmt = formatMetricWithPrefix(vPeak, 'В');
   const vRmsFmt = formatMetricWithPrefix(vRms, 'В');
   const vPpFmt = formatMetricWithPrefix(vPp, 'В');
 
-  // Compact 420x170 viewBox so lines & labels stay large and sharp even on 360px phones
   const sinePath = useMemo(() => {
     const pts: string[] = [];
     const x0 = 42;
@@ -66,114 +128,16 @@ export const RfLevelVisualizer: React.FC<RfLevelVisualizerProps> = ({
     return pts.join(' ');
   }, []);
 
-  const rmsY = 88 - 56 * Math.SQRT1_2; // ~48.4
+  const rmsY = 88 - 56 * Math.SQRT1_2;
 
-  // Zone percentage widths across -120..+60 (180 dB total)
-  // -120..-90 (30), -90..-30 (60), -30..+20 (50), +20..+40 (20), +40..+60 (20)
   return (
-    <div className="space-y-4 pb-6 border-b border-slate-200 dark:border-slate-800">
-      {/* Part A: Interactive RF Power Level Scale with HTML Benchmarks */}
-      <div className="rounded-xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/70 dark:bg-[#080C14] p-4 sm:p-5 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
-          <div className="text-sm font-semibold text-slate-800 dark:text-slate-100">
-            Уровень ВЧ-мощности на логарифмической шкале
-          </div>
-          <div className={`text-xs sm:text-sm font-medium ${ZONE_TONE_CLASSES[summary.tone]}`}>
-            {summary.zoneLabel}
-          </div>
-        </div>
-
-        {/* Bold HTML Gauge Track */}
-        <div className="space-y-2 pt-2">
-          <div
-            className="relative h-5 rounded-full bg-slate-200 dark:bg-slate-800"
-            role="img"
-            aria-label={`Шкала мощности: ${formatSignedDb(dbm)} дБм, ближайший ориентир ${summary.nearestBenchmark.shortLabel}`}
-          >
-            {/* Operating zone segments */}
-            <div className="absolute inset-0 rounded-full overflow-hidden flex">
-              <div style={{ width: '16.67%' }} className="bg-slate-300/80 dark:bg-slate-700/80 h-full" />
-              <div style={{ width: '33.33%' }} className="bg-sky-400/35 dark:bg-sky-500/25 h-full" />
-              <div style={{ width: '27.78%' }} className="bg-blue-600/30 dark:bg-blue-500/30 h-full" />
-              <div style={{ width: '11.11%' }} className="bg-amber-500/40 dark:bg-amber-400/30 h-full" />
-              <div style={{ width: '11.11%' }} className="bg-rose-500/40 dark:bg-rose-500/35 h-full" />
-            </div>
-
-            {/* Active progress bar */}
-            <div
-              style={{ width: `${Math.max(2, pointerPct)}%` }}
-              className="absolute left-0 top-1 bottom-1 rounded-full bg-blue-700 dark:bg-sky-400 transition-all duration-200"
-            />
-
-            {/* Prominent calibrated pointer knob */}
-            <div
-              style={{ left: `${pointerPct}%` }}
-              className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-blue-700 dark:bg-sky-400 border-[3px] border-white dark:border-slate-900 shadow-md transition-all duration-200"
-            />
-          </div>
-
-          {/* Mathematically exact scale ticks across -120..+60 dBm (every 60 dB) */}
-          <div className="relative h-5 text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
-            <span className="absolute left-0">−120</span>
-            <span className="absolute left-1/3 -translate-x-1/2">−60</span>
-            <span className="absolute left-2/3 -translate-x-1/2 font-semibold text-slate-800 dark:text-slate-100">
-              0 дБм
-            </span>
-            <span className="absolute right-0">+60</span>
-          </div>
-        </div>
-
-        {/* Nearest Benchmark Callout */}
-        <div className="rounded-lg bg-white dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800 px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 text-xs sm:text-sm">
-          <div className="text-slate-600 dark:text-slate-300">
-            Ближайший ориентир:{' '}
-            <strong className="font-semibold text-slate-900 dark:text-slate-50">
-              {summary.nearestBenchmark.shortLabel}
-            </strong>{' '}
-            <span className="text-slate-500 dark:text-slate-400">
-              ({summary.nearestBenchmark.description})
-            </span>
-          </div>
-          <span className="font-mono tabular-nums font-semibold text-blue-700 dark:text-sky-400 shrink-0">
-            Δ = {formatSignedDb(summary.deltaFromNearestDb, 1)} дБ
-          </span>
-        </div>
-
-        {/* Touch-friendly Balanced Benchmark Selector Grid (2 cols mobile, 4 cols desktop) */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          {RF_POWER_BENCHMARKS.filter((bm) => bm.dbm !== -30).map((bm) => {
-            const isNearest = bm.dbm === summary.nearestBenchmark.dbm;
-            return (
-              <button
-                key={bm.dbm}
-                type="button"
-                onClick={onSelectDbm ? () => onSelectDbm(bm.dbm) : undefined}
-                className={`px-3 py-2 rounded-lg border text-left transition-colors cursor-pointer ${
-                  isNearest
-                    ? 'border-blue-600 dark:border-sky-400 bg-blue-50/80 dark:bg-sky-950/60 text-blue-800 dark:text-sky-200'
-                    : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 text-slate-700 dark:text-slate-300 hover:border-blue-400 dark:hover:border-sky-500'
-                }`}
-              >
-                <div className="text-xs font-medium leading-snug">
-                  {bm.shortLabel}
-                </div>
-                <div className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 mt-0.5">
-                  {bm.dbm > 0 ? `+${bm.dbm}` : bm.dbm} дБм
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Part B: Large Harmonic Voltage Oscilloscope + Readable Value Strip */}
       <div className="rounded-xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/70 dark:bg-[#080C14] p-4 sm:p-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-sm font-semibold text-slate-800 dark:text-slate-100">
             Синусоидальное напряжение ({impedanceOhm} Ом)
           </span>
           <span className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
-            V_пик = √2·V_СКЗ · V_pp = 2√2·V_СКЗ
+            <MathText text="U_пик = √2·U_СКЗ · U_pp = 2√2·U_СКЗ" />
           </span>
         </div>
 
@@ -217,7 +181,7 @@ export const RfLevelVisualizer: React.FC<RfLevelVisualizerProps> = ({
             textAnchor="end"
             className="fill-blue-700 dark:fill-sky-400 text-[12px] font-mono font-semibold"
           >
-            +Vп
+            +U<tspan dy="3" fontSize="9">пик</tspan>
           </text>
 
           <line
@@ -235,7 +199,7 @@ export const RfLevelVisualizer: React.FC<RfLevelVisualizerProps> = ({
             textAnchor="end"
             className="fill-slate-500 dark:fill-slate-400 text-[12px] font-mono"
           >
-            −Vп
+            −U<tspan dy="3" fontSize="9">пик</tspan>
           </text>
 
           {/* RMS dashed line */}
@@ -254,7 +218,7 @@ export const RfLevelVisualizer: React.FC<RfLevelVisualizerProps> = ({
             textAnchor="end"
             className="fill-amber-700 dark:fill-amber-400 text-[12px] font-mono font-semibold"
           >
-            --- V_СКЗ (0,707·Vп)
+            --- U<tspan dy="3" fontSize="9">СКЗ</tspan><tspan dy="-3"> (0,707·U</tspan><tspan dy="3" fontSize="9">пик</tspan><tspan dy="-3">)</tspan>
           </text>
 
           {/* Thick Sine Wave */}
@@ -275,26 +239,31 @@ export const RfLevelVisualizer: React.FC<RfLevelVisualizerProps> = ({
         {/* Crisp HTML Metric Strip (100% readable on every phone) */}
         <div className="grid grid-cols-3 gap-2.5 pt-1">
           <div className="rounded-lg bg-white dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800 px-3 py-2">
-            <div className="text-xs text-blue-700 dark:text-sky-400 font-medium">Амплитуда V_пик</div>
+            <div className="text-xs text-blue-700 dark:text-sky-400 font-medium">
+              <MathText text="Амплитуда U_пик" />
+            </div>
             <div className="text-sm sm:text-base font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-50 mt-0.5">
-              {vPeakFmt.formatted} {vPeakFmt.unit}
+              <MathText text={vPeakFmt.formatted} /> {vPeakFmt.unit}
             </div>
           </div>
           <div className="rounded-lg bg-white dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800 px-3 py-2">
-            <div className="text-xs text-amber-700 dark:text-amber-400 font-medium">СКЗ V_rms</div>
+            <div className="text-xs text-amber-700 dark:text-amber-400 font-medium">
+              <MathText text="СКЗ U_СКЗ" />
+            </div>
             <div className="text-sm sm:text-base font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-50 mt-0.5">
-              {vRmsFmt.formatted} {vRmsFmt.unit}
+              <MathText text={vRmsFmt.formatted} /> {vRmsFmt.unit}
             </div>
           </div>
           <div className="rounded-lg bg-white dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800 px-3 py-2">
-            <div className="text-xs text-slate-600 dark:text-slate-400 font-medium">Размах V_pp</div>
+            <div className="text-xs text-slate-600 dark:text-slate-400 font-medium">
+              <MathText text="Размах U_pp" />
+            </div>
             <div className="text-sm sm:text-base font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-50 mt-0.5">
-              {vPpFmt.formatted} {vPpFmt.unit}
+              <MathText text={vPpFmt.formatted} /> {vPpFmt.unit}
             </div>
           </div>
         </div>
       </div>
-    </div>
   );
 };
 
@@ -391,7 +360,9 @@ export const RssVarianceChart: React.FC<RssVarianceChartProps> = ({ u1, u2, u3 }
   return (
     <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-[#080C14] p-4 space-y-3">
       <div className="flex items-center justify-between text-xs sm:text-sm text-slate-700 dark:text-slate-300 font-medium">
-        <span>Вклад в суммарную дисперсию (uᵢ² / u_c²)</span>
+        <span>
+          <MathText text="Вклад в суммарную дисперсию (u_i^2 / u_c^2)" />
+        </span>
         <span className="font-mono text-slate-500 dark:text-slate-400">100%</span>
       </div>
       <div
@@ -409,18 +380,20 @@ export const RssVarianceChart: React.FC<RssVarianceChartProps> = ({ u1, u2, u3 }
           </div>
         ))}
       </div>
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs sm:text-sm">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
         {shares.map((item, idx) => (
           <div
             key={item.id}
-            className="flex items-center justify-between sm:justify-start gap-2 rounded-md bg-white dark:bg-slate-900/80 border border-slate-200/70 dark:border-slate-800 px-2.5 py-1.5"
+            className="flex items-center justify-between gap-2 rounded-md bg-white dark:bg-slate-900/80 border border-slate-200/70 dark:border-slate-800 px-2.5 py-2"
           >
-            <span className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-400">
+            <span className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-400 whitespace-nowrap">
               <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${RSS_COLORS[idx].dot}`} aria-hidden="true" />
-              <span>{item.label}</span>
+              <span>
+                <MathText text={item.label} />
+              </span>
             </span>
-            <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
-              {formatMetrologyNumber(item.varianceSharePct, 1)}%
+            <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100 whitespace-nowrap">
+              {item.varianceSharePct.toFixed(1).replace('.', ',')}%
             </span>
           </div>
         ))}
@@ -433,18 +406,39 @@ export const RssVarianceChart: React.FC<RssVarianceChartProps> = ({ u1, u2, u3 }
    4. VSWR Power Split Bar & Standing Wave Envelope along Transmission Line
    ========================================================================== */
 
-interface VswrPowerAndWaveDiagramProps {
-  vswr: number;
-  gamma: number;
-  transmittedPct: number;
-  reflectedPct: number;
-}
-
-export const VswrPowerAndWaveDiagram: React.FC<VswrPowerAndWaveDiagramProps> = ({
-  vswr,
-  gamma,
+export const VswrPowerBar: React.FC<{ transmittedPct: number; reflectedPct: number }> = ({
   transmittedPct,
   reflectedPct,
+}) => (
+  <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-[#080C14] p-4 space-y-2.5">
+    <div className="flex items-center justify-between text-xs sm:text-sm font-mono tabular-nums font-semibold">
+      <span className="text-emerald-700 dark:text-emerald-400">
+        Прошло в нагрузку: {formatMetrologyNumber(transmittedPct, 2)}%
+      </span>
+      <span className="text-rose-700 dark:text-rose-400">
+        Отразилось: {formatMetrologyNumber(reflectedPct, 2)}%
+      </span>
+    </div>
+    <div
+      className="w-full h-5 rounded-lg overflow-hidden flex bg-slate-200 dark:bg-slate-800"
+      role="img"
+      aria-label={`Прошедшая мощность ${formatMetrologyNumber(transmittedPct, 2)}%, отражённая ${formatMetrologyNumber(reflectedPct, 2)}%`}
+    >
+      <div
+        style={{ width: `${Math.max(0, Math.min(100, transmittedPct))}%` }}
+        className="bg-emerald-600 dark:bg-emerald-400 h-full transition-all duration-200"
+      />
+      <div
+        style={{ width: `${Math.max(0, Math.min(100, reflectedPct))}%` }}
+        className="bg-rose-500 dark:bg-rose-400 h-full transition-all duration-200"
+      />
+    </div>
+  </div>
+);
+
+export const VswrStandingWaveDiagram: React.FC<{ vswr: number; gamma: number }> = ({
+  vswr,
+  gamma,
 }) => {
   const waveGeometry = useMemo(() => {
     const pts = sampleStandingWaveEnvelope(gamma, 96);
@@ -473,44 +467,13 @@ export const VswrPowerAndWaveDiagram: React.FC<VswrPowerAndWaveDiagramProps> = (
   }, [gamma]);
 
   return (
-    <div className="space-y-4 pb-5 border-b border-slate-200 dark:border-slate-800">
-      {/* Bold Power Split Bar */}
-      <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-[#080C14] p-4 space-y-2.5">
-        <div className="text-sm font-semibold text-slate-800 dark:text-slate-100">
-          Баланс мощности в фидерном тракте
-        </div>
-        <div className="flex items-center justify-between text-xs sm:text-sm font-mono tabular-nums font-semibold">
-          <span className="text-emerald-700 dark:text-emerald-400">
-            Прошедшая: {formatMetrologyNumber(transmittedPct, 2)}%
-          </span>
-          <span className="text-rose-700 dark:text-rose-400">
-            Отражённая: {formatMetrologyNumber(reflectedPct, 2)}%
-          </span>
-        </div>
-        <div
-          className="w-full h-6 rounded-lg overflow-hidden flex bg-slate-200 dark:bg-slate-800"
-          role="img"
-          aria-label={`Прошедшая мощность ${formatMetrologyNumber(transmittedPct, 2)}%, отражённая ${formatMetrologyNumber(reflectedPct, 2)}%`}
-        >
-          <div
-            style={{ width: `${Math.max(0, Math.min(100, transmittedPct))}%` }}
-            className="bg-emerald-600 dark:bg-emerald-400 h-full transition-all duration-200"
-          />
-          <div
-            style={{ width: `${Math.max(0, Math.min(100, reflectedPct))}%` }}
-            className="bg-rose-500 dark:bg-rose-400 h-full transition-all duration-200"
-          />
-        </div>
-      </div>
-
-      {/* Tall Standing Wave Voltage Envelope (420x172 viewBox -> crisp on 360px phone) */}
       <div className="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-[#080C14] p-4 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-sm font-semibold text-slate-800 dark:text-slate-100">
             Стоячая волна напряжения |U(z)| вдоль линии
           </span>
           <span className="text-xs sm:text-sm font-mono tabular-nums font-semibold text-blue-700 dark:text-sky-400">
-            U_max / U_min = {formatMetrologyNumber(vswr, 2)}
+            <MathText text={`U_max / U_min = ${formatMetrologyNumber(vswr, 2)}`} />
           </span>
         </div>
 
@@ -596,7 +559,7 @@ export const VswrPowerAndWaveDiagram: React.FC<VswrPowerAndWaveDiagramProps> = (
             textAnchor="end"
             className="fill-blue-700 dark:fill-sky-400 text-[12px] font-mono font-semibold"
           >
-            Umax
+            U<tspan dy="3" fontSize="9">max</tspan>
           </text>
           <text
             x="380"
@@ -607,11 +570,10 @@ export const VswrPowerAndWaveDiagram: React.FC<VswrPowerAndWaveDiagramProps> = (
             textAnchor="start"
             className="fill-amber-700 dark:fill-amber-400 text-[12px] font-mono font-semibold"
           >
-            Umin
+            U<tspan dy="3" fontSize="9">min</tspan>
           </text>
         </svg>
       </div>
-    </div>
   );
 };
 
@@ -757,9 +719,11 @@ export const PulsePowerGapDiagram: React.FC<PulsePowerGapDiagramProps> = ({
         <div className="space-y-3">
           <div>
             <div className="flex justify-between text-xs font-mono tabular-nums mb-1.5">
-              <span className="font-sans text-slate-600 dark:text-slate-300">Пиковая P_пик</span>
+              <span className="font-sans text-slate-600 dark:text-slate-300">
+                <MathText text="Пиковая P_пик" />
+              </span>
               <span className="font-semibold text-slate-900 dark:text-slate-100">
-                {formatSignedDb(peakPowerDbm, 1)} дБм ({peakFmt.formatted} {peakFmt.unit})
+                {formatSignedDb(peakPowerDbm, 1)} дБм (<MathText text={peakFmt.formatted} /> {peakFmt.unit})
               </span>
             </div>
             <div className="w-full h-4 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
@@ -772,9 +736,11 @@ export const PulsePowerGapDiagram: React.FC<PulsePowerGapDiagramProps> = ({
 
           <div>
             <div className="flex justify-between text-xs font-mono tabular-nums mb-1.5">
-              <span className="font-sans text-slate-600 dark:text-slate-300">Средняя P_ср</span>
+              <span className="font-sans text-slate-600 dark:text-slate-300">
+                <MathText text="Средняя P_ср" />
+              </span>
               <span className="font-semibold text-slate-900 dark:text-slate-100">
-                {formatSignedDb(avgPowerDbm, 1)} дБм ({avgFmt.formatted} {avgFmt.unit})
+                {formatSignedDb(avgPowerDbm, 1)} дБм (<MathText text={avgFmt.formatted} /> {avgFmt.unit})
               </span>
             </div>
             <div className="w-full h-4 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
@@ -794,7 +760,7 @@ export const PulsePowerGapDiagram: React.FC<PulsePowerGapDiagramProps> = ({
             Доля излучения в периоде T
           </span>
           <span className="font-mono tabular-nums font-semibold text-blue-700 dark:text-sky-400">
-            D = {formatMetrologyNumber(dutyCyclePct, 2)}%
+            D = <MathText text={formatMetrologyNumber(dutyCyclePct, 2)} />%
           </span>
         </div>
 
@@ -810,8 +776,12 @@ export const PulsePowerGapDiagram: React.FC<PulsePowerGapDiagramProps> = ({
             />
           </div>
           <div className="flex items-center justify-between text-xs font-mono tabular-nums text-slate-600 dark:text-slate-300">
-            <span>Импульс τ: {formatMetrologyNumber(dutyCyclePct, 2)}%</span>
-            <span>Пауза: {formatMetrologyNumber(Math.max(0, 100 - dutyCyclePct), 2)}%</span>
+            <span>
+              Импульс τ: <MathText text={formatMetrologyNumber(dutyCyclePct, 2)} />%
+            </span>
+            <span>
+              Пауза: <MathText text={formatMetrologyNumber(Math.max(0, 100 - dutyCyclePct), 2)} />%
+            </span>
           </div>
         </div>
       </div>

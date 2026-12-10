@@ -576,13 +576,37 @@ export function calculatePulseMetrics(inputs: PulseInputs): PulseResult | null {
 
 // --- FORMATTING HELPERS ---
 
+const EXP_SUP_DIGITS: Record<string, string> = {
+  '0': '⁰',
+  '1': '¹',
+  '2': '²',
+  '3': '³',
+  '4': '⁴',
+  '5': '⁵',
+  '6': '⁶',
+  '7': '⁷',
+  '8': '⁸',
+  '9': '⁹',
+  '-': '⁻',
+};
+
+function formatScientificNotation(value: number, fractionDigits: number): string {
+  const [mantissaRaw, expRaw] = value.toExponential(fractionDigits).split('e');
+  const mantissa = mantissaRaw.replace('.', ',').replace('-', '−');
+  const expNum = Number(expRaw);
+  const expStr = String(expNum)
+    .split('')
+    .map((ch) => EXP_SUP_DIGITS[ch] ?? ch)
+    .join('');
+  return `${mantissa} × 10${expStr}`;
+}
+
 export function formatMetrologyNumber(value: number, maxDecimals = 4): string {
   if (!Number.isFinite(value)) return '∞';
   const abs = Math.abs(value);
   if (abs === 0) return '0,00';
   if (abs >= 1e7 || (abs > 0 && abs < 1e-4)) {
-    const exp = value.toExponential(3).replace('.', ',');
-    return exp;
+    return formatScientificNotation(value, 3);
   }
   const decimals = abs >= 1000 ? 2 : abs >= 100 ? 2 : abs >= 10 ? 3 : maxDecimals;
   return value.toLocaleString('ru-RU', {
@@ -629,7 +653,7 @@ export function formatMetricWithPrefix(
   }
 
   return {
-    formatted: value.toExponential(2).replace('.', ','),
+    formatted: formatScientificNotation(value, 2),
     unit: baseUnit,
   };
 }

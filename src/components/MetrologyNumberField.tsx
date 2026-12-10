@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { Minus, Plus, RotateCcw } from 'lucide-react';
 import { parseLocaleNumber, stepNumericString, toggleNumericSign } from '../utils/inputHelpers';
 import { getParamHelp, ParamHelpButton, ParamHelpNote } from './ParamHelp';
+import { MathText } from './MathText';
+import { mathToPlainText } from '../utils/mathFormat';
 
 interface MetrologyNumberFieldProps {
   id: string;
@@ -48,6 +50,7 @@ export const MetrologyNumberField: React.FC<MetrologyNumberFieldProps> = ({
 }) => {
   const [helpOpen, setHelpOpen] = useState(false);
   const helpInfo = getParamHelp(helpKey);
+  const plainLabel = mathToPlainText(label);
 
   const numericVal = parseLocaleNumber(value);
   const clampedSliderVal = slider
@@ -77,11 +80,11 @@ export const MetrologyNumberField: React.FC<MetrologyNumberFieldProps> = ({
               size === 'lg' ? 'text-sm' : 'text-xs sm:text-sm'
             } font-medium text-slate-700 dark:text-slate-300 leading-snug`}
           >
-            {label}
+            <MathText text={label} />
           </label>
           {helpInfo && (
             <ParamHelpButton
-              title={helpInfo.title}
+              title={mathToPlainText(helpInfo.title)}
               open={helpOpen}
               onToggle={() => setHelpOpen((prev) => !prev)}
               compact={size !== 'lg'}
@@ -90,7 +93,7 @@ export const MetrologyNumberField: React.FC<MetrologyNumberFieldProps> = ({
         </div>
         {unitLabel && (
           <span className="text-xs font-mono text-slate-500 dark:text-slate-400 shrink-0">
-            {unitLabel}
+            <MathText text={unitLabel} />
           </span>
         )}
       </div>
@@ -105,7 +108,7 @@ export const MetrologyNumberField: React.FC<MetrologyNumberFieldProps> = ({
         <button
           type="button"
           onClick={() => handleStep(-step)}
-          aria-label={`Уменьшить «${label}» на ${step}`}
+          aria-label={`Уменьшить «${plainLabel}» на ${step}`}
           className={`${btnSizeClass} inline-flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 hover:border-blue-500 dark:hover:border-sky-400 hover:text-blue-700 dark:hover:text-sky-300 active:scale-95 transition-all shrink-0 cursor-pointer`}
         >
           <Minus className="w-4 h-4" aria-hidden="true" />
@@ -119,14 +122,14 @@ export const MetrologyNumberField: React.FC<MetrologyNumberFieldProps> = ({
           onChange={(e) => onChange(e.target.value)}
           onFocus={(e) => e.currentTarget.select()}
           placeholder={placeholder}
-          aria-label={label}
+          aria-label={plainLabel}
           className={`w-full min-w-0 ${inputClass} font-mono tabular-nums text-center rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-50 focus:outline-none focus:border-blue-600 dark:focus:border-sky-400 focus:ring-2 focus:ring-blue-600/20 dark:focus:ring-sky-400/20 transition-colors`}
         />
 
         <button
           type="button"
           onClick={() => handleStep(step)}
-          aria-label={`Увеличить «${label}» на ${step}`}
+          aria-label={`Увеличить «${plainLabel}» на ${step}`}
           className={`${btnSizeClass} inline-flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 hover:border-blue-500 dark:hover:border-sky-400 hover:text-blue-700 dark:hover:text-sky-300 active:scale-95 transition-all shrink-0 cursor-pointer`}
         >
           <Plus className="w-4 h-4" aria-hidden="true" />
@@ -136,7 +139,7 @@ export const MetrologyNumberField: React.FC<MetrologyNumberFieldProps> = ({
           <button
             type="button"
             onClick={() => onChange(toggleNumericSign(value))}
-            aria-label={`Сменить знак «${label}» (±)`}
+            aria-label={`Сменить знак «${plainLabel}» (±)`}
             title="Сменить знак (+ / −)"
             className={`${btnSizeClass} inline-flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-mono font-semibold text-slate-700 dark:text-slate-200 hover:border-blue-500 dark:hover:border-sky-400 hover:text-blue-700 dark:hover:text-sky-300 active:scale-95 transition-all shrink-0 cursor-pointer`}
           >
@@ -150,7 +153,7 @@ export const MetrologyNumberField: React.FC<MetrologyNumberFieldProps> = ({
           <button
             type="button"
             onClick={() => onChange(resetValue)}
-            aria-label={`Сбросить «${label}» к ${resetValue}`}
+            aria-label={`Сбросить «${plainLabel}» к ${resetValue}`}
             title={`Сбросить к ${resetValue}`}
             className="w-10 inline-flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 shrink-0 cursor-pointer"
           >
@@ -169,7 +172,7 @@ export const MetrologyNumberField: React.FC<MetrologyNumberFieldProps> = ({
             step={slider.step}
             value={clampedSliderVal}
             onChange={(e) => onChange(e.target.value)}
-            aria-label={`Ползунок: ${label}`}
+            aria-label={`Ползунок: ${plainLabel}`}
             className="w-full h-2 rounded-lg appearance-none cursor-pointer bg-slate-200 dark:bg-slate-800 accent-blue-700 dark:accent-sky-400"
           />
           {(slider.minLabel || slider.maxLabel) && (
@@ -189,7 +192,7 @@ export const MetrologyNumberField: React.FC<MetrologyNumberFieldProps> = ({
               key={item.label}
               type="button"
               onClick={() => handleStep(item.delta)}
-              aria-label={`Изменить «${label}» на ${item.label}`}
+              aria-label={`Изменить «${plainLabel}» на ${item.label}`}
               className="py-2 text-xs font-mono font-medium rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 hover:border-blue-500 dark:hover:border-sky-400 hover:text-blue-700 dark:hover:text-sky-300 active:scale-95 transition-all cursor-pointer"
             >
               {item.label}

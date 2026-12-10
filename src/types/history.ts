@@ -37,7 +37,7 @@ export const INITIAL_DEMO_JOURNAL: JournalEntry[] = [
     category: 'pulse',
     title: 'Поверка импульсного аттенюатора',
     inputSummary: '10,0 В · τ = 1,0 мкс · T = 10,0 мкс · 50 Ом',
-    resultSummary: 'D = 10,0% (Q = 10) · Pпик = 2,00 Вт · Pср = 0,20 Вт',
+    resultSummary: 'D = 10,0% (Q = 10) · P_пик = 2,00 Вт · P_ср = 0,20 Вт',
     note: 'Видеоимпульс, фронт 3,5 нс',
   },
 ];

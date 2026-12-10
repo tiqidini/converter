@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { BookmarkPlus, Check } from 'lucide-react';
+import { BookmarkPlus, Check, ChevronDown, ChevronUp, Info } from 'lucide-react';
 import {
   PowerUnit,
   ErrorQuantityMode,
@@ -16,15 +16,19 @@ import { JournalEntry } from '../types/history';
 import { CopyableMetric } from './CopyableMetric';
 import { MetrologyNumberField } from './MetrologyNumberField';
 import { ParamHelp } from './ParamHelp';
+import { MathText } from './MathText';
 import {
   ErrorAsymmetryDiagram,
-  RfLevelVisualizer,
+  RfLevelScale,
+  RfVoltageSineDiagram,
   RssVarianceChart,
 } from './MetrologyDiagrams';
 
 interface PowerConverterProps {
   onSaveEntry: (entry: Omit<JournalEntry, 'id' | 'timestamp'>) => void;
 }
+
+type PowerSubTab = 'convert' | 'error' | 'rss';
 
 const POWER_UNIT_OPTIONS: Array<{ value: PowerUnit; label: string; group: 'power' | 'voltage' }> = [
   { value: 'dbm', label: 'дБм (dBm)', group: 'power' },
@@ -39,47 +43,20 @@ const POWER_UNIT_OPTIONS: Array<{ value: PowerUnit; label: string; group: 'power
   { value: 'mv_rms', label: 'мВ (СКЗ)', group: 'voltage' },
   { value: 'uv_rms', label: 'мкВ (СКЗ)', group: 'voltage' },
   { value: 'v_peak', label: 'В (Амплитудное)', group: 'voltage' },
-  { value: 'v_pp', label: 'В (Размах Vpp)', group: 'voltage' },
+  { value: 'v_pp', label: 'В (Размах, от пика до пика)', group: 'voltage' },
   { value: 'dbuv', label: 'дБмкВ (dBµV)', group: 'voltage' },
   { value: 'dbv', label: 'дБВ (dBV)', group: 'voltage' },
   { value: 'ma_rms', label: 'мА (Ток СКЗ)', group: 'voltage' },
 ];
 
-const QUICK_PRESETS: Array<{ label: string; value: string; unit: PowerUnit; z: number }> = [
-  { label: '0 дБм (1 мВт)', value: '0', unit: 'dbm', z: 50 },
-  { label: '+30 дБм (1 Вт)', value: '30', unit: 'dbm', z: 50 },
-  { label: '−30 дБм (1 мкВт)', value: '-30', unit: 'dbm', z: 50 },
-  { label: '107 дБмкВ', value: '107', unit: 'dbuv', z: 50 },
+const COMPACT_PRESETS: Array<{ label: string; value: string; unit: PowerUnit }> = [
+  { label: '0 дБм', value: '0', unit: 'dbm' },
+  { label: '+30 дБм', value: '30', unit: 'dbm' },
+  { label: '−30 дБм', value: '-30', unit: 'dbm' },
 ];
 
 const IMPEDANCE_PRESETS = [50, 75, 600];
-
 const LOG_UNITS = new Set<PowerUnit>(['dbm', 'dbw', 'dbuv', 'dbv']);
-
-const RF_LOG_DELTAS = [
-  { delta: -10, label: '−10' },
-  { delta: -3, label: '−3' },
-  { delta: -1, label: '−1' },
-  { delta: -0.1, label: '−0,1' },
-  { delta: 0.1, label: '+0,1' },
-  { delta: 1, label: '+1' },
-  { delta: 3, label: '+3' },
-  { delta: 10, label: '+10' },
-];
-
-const LINEAR_SMALL_DELTAS = [
-  { delta: -1, label: '−1' },
-  { delta: -0.1, label: '−0,1' },
-  { delta: 0.1, label: '+0,1' },
-  { delta: 1, label: '+1' },
-];
-
-const LINEAR_LARGE_DELTAS = [
-  { delta: -10, label: '−10' },
-  { delta: -1, label: '−1' },
-  { delta: 1, label: '+1' },
-  { delta: 10, label: '+10' },
-];
 
 function getPowerUnitInputConfig(unit: PowerUnit) {
   const isLog = LOG_UNITS.has(unit);
@@ -88,9 +65,7 @@ function getPowerUnitInputConfig(unit: PowerUnit) {
       isLog,
       step: 1,
       min: undefined,
-      resetValue: '0',
       slider: { min: -120, max: 60, step: 0.5, minLabel: '−120 дБм', maxLabel: '+60 дБм' },
-      quickDeltas: RF_LOG_DELTAS,
     };
   }
   if (unit === 'dbw') {
@@ -98,9 +73,7 @@ function getPowerUnitInputConfig(unit: PowerUnit) {
       isLog,
       step: 1,
       min: undefined,
-      resetValue: '0',
       slider: { min: -150, max: 30, step: 0.5, minLabel: '−150 дБВт', maxLabel: '+30 дБВт' },
-      quickDeltas: RF_LOG_DELTAS,
     };
   }
   if (unit === 'dbuv') {
@@ -108,9 +81,7 @@ function getPowerUnitInputConfig(unit: PowerUnit) {
       isLog,
       step: 1,
       min: undefined,
-      resetValue: '107',
       slider: { min: 0, max: 160, step: 1, minLabel: '0 дБмкВ', maxLabel: '160 дБмкВ' },
-      quickDeltas: RF_LOG_DELTAS,
     };
   }
   if (unit === 'dbv') {
@@ -118,9 +89,7 @@ function getPowerUnitInputConfig(unit: PowerUnit) {
       isLog,
       step: 1,
       min: undefined,
-      resetValue: '0',
       slider: { min: -120, max: 40, step: 1, minLabel: '−120 дБВ', maxLabel: '+40 дБВ' },
-      quickDeltas: RF_LOG_DELTAS,
     };
   }
   const smallStepUnit =
@@ -129,18 +98,80 @@ function getPowerUnitInputConfig(unit: PowerUnit) {
     isLog: false,
     step: smallStepUnit ? 0.1 : 1,
     min: 0.0001,
-    resetValue: '1',
     slider: undefined,
-    quickDeltas: smallStepUnit ? LINEAR_SMALL_DELTAS : LINEAR_LARGE_DELTAS,
   };
 }
 
+interface HeroKpiCardProps {
+  label: string;
+  value: string;
+  unit: string;
+  accent?: boolean;
+}
+
+const HeroKpiCard: React.FC<HeroKpiCardProps> = ({ label, value, unit, accent = false }) => {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = async () => {
+    const text = unit ? `${value} ${unit}` : value;
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const area = document.createElement('textarea');
+      area.value = text;
+      area.style.position = 'fixed';
+      area.style.opacity = '0';
+      document.body.appendChild(area);
+      area.select();
+      document.execCommand('copy');
+      document.body.removeChild(area);
+    }
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1200);
+  };
+
+  return (
+    <button
+      type="button"
+      onClick={handleCopy}
+      title="Нажмите, чтобы скопировать значение"
+      className="group text-left rounded-lg p-3 -m-1 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors cursor-pointer"
+    >
+      <div className="flex items-center justify-between gap-1 text-xs font-medium text-slate-500 dark:text-slate-400">
+        <span className="truncate">
+          <MathText text={label} />
+        </span>
+        {copied && (
+          <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" aria-hidden="true" />
+        )}
+      </div>
+      <div className="mt-1.5 flex items-baseline gap-1.5">
+        <span
+          className={`text-2xl sm:text-3xl font-mono tabular-nums font-semibold ${
+            accent
+              ? 'text-blue-700 dark:text-sky-400'
+              : 'text-slate-900 dark:text-slate-50'
+          }`}
+        >
+          <MathText text={value} />
+        </span>
+        {unit && (
+          <span className="text-xs font-mono text-slate-500 dark:text-slate-400">{unit}</span>
+        )}
+      </div>
+    </button>
+  );
+};
+
 export const PowerConverter: React.FC<PowerConverterProps> = ({ onSaveEntry }) => {
+  const [subTab, setSubTab] = useState<PowerSubTab>('convert');
+
+  // Power converter state
   const [inputStr, setInputStr] = useState<string>('0');
   const [unit, setUnit] = useState<PowerUnit>('dbm');
   const [impedanceStr, setImpedanceStr] = useState<string>('50');
-  const [note, setNote] = useState<string>('');
   const [justSaved, setJustSaved] = useState(false);
+  const [showAllUnits, setShowAllUnits] = useState(false);
 
   // Error converter state
   const [errorMode, setErrorMode] = useState<ErrorQuantityMode>('power');
@@ -152,6 +183,7 @@ export const PowerConverter: React.FC<PowerConverterProps> = ({ onSaveEntry }) =
   const [uStandard, setUStandard] = useState<string>('0.8');
   const [uMismatch, setUMismatch] = useState<string>('1.2');
   const [coverageK, setCoverageK] = useState<number>(2);
+  const [showRssGuide, setShowRssGuide] = useState<boolean>(false);
 
   const numericValue = parseLocaleNumber(inputStr);
   const impedanceOhm = parseLocaleNumber(impedanceStr);
@@ -187,10 +219,8 @@ export const PowerConverter: React.FC<PowerConverterProps> = ({ onSaveEntry }) =
       title: 'Конвертация мощности и уровня',
       inputSummary: `${formatMetrologyNumber(numericValue, 3)} ${unitName} · ${impedanceOhm} Ом`,
       resultSummary: `${formatSignedDb(result.dbm)} дБм · ${scaledP.formatted} ${scaledP.unit} · ${scaledV.formatted} ${scaledV.unit} (СКЗ)`,
-      note: note.trim() || undefined,
     });
     setJustSaved(true);
-    setNote('');
     window.setTimeout(() => setJustSaved(false), 1800);
   };
 
@@ -198,42 +228,53 @@ export const PowerConverter: React.FC<PowerConverterProps> = ({ onSaveEntry }) =
   const autoVolts = result ? formatMetricWithPrefix(result.v_rms, 'В') : null;
 
   return (
-    <div className="space-y-10">
-      {/* Main Power & RF Level Split Workbench */}
-      <section aria-labelledby="power-section-heading">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
-          <div>
-            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-              Мощность · Напряжение СКЗ · Ток · Волновое сопротивление
-            </p>
-            <h1
-              id="power-section-heading"
-              className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-50 mt-1"
-            >
-              Конвертер мощности и уровней ВЧ-сигнала
-            </h1>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {QUICK_PRESETS.map((preset) => (
-              <button
-                key={preset.label}
-                type="button"
-                onClick={() => {
-                  setInputStr(preset.value);
-                  setUnit(preset.unit);
-                  setImpedanceStr(String(preset.z));
-                }}
-                className="px-3 py-1.5 text-xs font-mono font-medium rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:border-blue-500 dark:hover:border-sky-400 hover:text-blue-700 dark:hover:text-sky-300 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                {preset.label}
-              </button>
-            ))}
-          </div>
+    <div className="space-y-6">
+      {/* Header & Focused Sub-Navigation */}
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div>
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            Перевод единиц · Погрешность · Бюджет неопределённости
+          </p>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-50 mt-1">
+            Мощность и уровни ВЧ
+          </h1>
         </div>
 
+        <div
+          role="tablist"
+          aria-label="Инструменты раздела Мощность"
+          className="flex flex-wrap sm:inline-flex items-center gap-1 p-1 rounded-lg bg-slate-200/70 dark:bg-slate-800/90 w-full sm:w-auto"
+        >
+          {(
+            [
+              { id: 'convert', label: 'Перевод единиц' },
+              { id: 'error', label: 'Погрешность дБ ↔ %' },
+              { id: 'rss', label: 'Неопределённость (RSS)' },
+            ] as Array<{ id: PowerSubTab; label: string }>
+          ).map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={subTab === t.id}
+              onClick={() => setSubTab(t.id)}
+              className={`flex-1 sm:flex-initial px-3 py-2 text-xs sm:text-sm font-medium rounded-md transition-colors text-center whitespace-nowrap cursor-pointer ${
+                subTab === t.id
+                  ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-sky-400 shadow-xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* SUB-TAB 1: POWER & RF LEVEL CONVERTER */}
+      {subTab === 'convert' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left Control Column */}
-          <div className="lg:col-span-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 space-y-6">
+          {/* Left Clean Control Column */}
+          <div className="lg:col-span-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 space-y-5">
             <MetrologyNumberField
               id="power-input-value"
               label="Измеренное значение"
@@ -242,17 +283,15 @@ export const PowerConverter: React.FC<PowerConverterProps> = ({ onSaveEntry }) =
               step={inputCfg.step}
               min={inputCfg.min}
               allowNegative={inputCfg.isLog}
-              resetValue={inputCfg.resetValue}
               helpKey="power_value"
               slider={inputCfg.slider}
-              quickDeltas={inputCfg.quickDeltas}
               size="lg"
             />
 
             <div className="space-y-2">
               <ParamHelp
                 htmlFor="power-input-unit"
-                label="Исходная единица измерения"
+                label="Единица измерения"
                 helpKey="power_unit"
                 compact
               />
@@ -277,20 +316,31 @@ export const PowerConverter: React.FC<PowerConverterProps> = ({ onSaveEntry }) =
                   ))}
                 </optgroup>
               </select>
+
+              <div className="flex items-center gap-1.5 pt-1">
+                {COMPACT_PRESETS.map((preset) => (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() => {
+                      setInputStr(preset.value);
+                      setUnit(preset.unit);
+                    }}
+                    className="flex-1 py-1.5 text-xs font-mono font-medium rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 hover:border-blue-500 dark:hover:border-sky-400 hover:text-blue-700 dark:hover:text-sky-300 transition-colors whitespace-nowrap cursor-pointer"
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
             </div>
 
             <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2.5">
-              <div className="flex items-start justify-between gap-2">
-                <ParamHelp
-                  htmlFor="impedance-input"
-                  label="Сопротивление тракта Z₀"
-                  helpKey="impedance_z0"
-                  compact
-                />
-                <span className="text-xs font-mono text-slate-500 dark:text-slate-400 shrink-0 pt-0.5">
-                  Ом
-                </span>
-              </div>
+              <ParamHelp
+                htmlFor="impedance-input"
+                label="Сопротивление тракта Z_0"
+                helpKey="impedance_z0"
+                compact
+              />
               <div className="flex items-center gap-2">
                 <div className="flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-800">
                   {IMPEDANCE_PRESETS.map((z) => {
@@ -324,43 +374,27 @@ export const PowerConverter: React.FC<PowerConverterProps> = ({ onSaveEntry }) =
               </div>
             </div>
 
-            <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-3">
-              <label
-                htmlFor="power-journal-note"
-                className="block text-xs font-medium text-slate-500 dark:text-slate-400"
-              >
-                Комментарий для протокола (необязательно)
-              </label>
-              <input
-                id="power-journal-note"
-                type="text"
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                placeholder="Например: Поверка Г4-158, 1 ГГц"
-                className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 dark:focus:border-sky-400"
-              />
-              <button
-                type="button"
-                disabled={!result}
-                onClick={handleSave}
-                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium rounded-lg bg-blue-700 hover:bg-blue-800 dark:bg-sky-500 dark:hover:bg-sky-400 text-white dark:text-slate-950 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
-              >
-                {justSaved ? (
-                  <>
-                    <Check className="w-4 h-4" aria-hidden="true" />
-                    <span>Сохранено в журнал</span>
-                  </>
-                ) : (
-                  <>
-                    <BookmarkPlus className="w-4 h-4" aria-hidden="true" />
-                    <span>Сохранить в журнал</span>
-                  </>
-                )}
-              </button>
-            </div>
+            <button
+              type="button"
+              disabled={!result}
+              onClick={handleSave}
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium rounded-lg bg-blue-700 hover:bg-blue-800 dark:bg-sky-500 dark:hover:bg-sky-400 text-white dark:text-slate-950 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+            >
+              {justSaved ? (
+                <>
+                  <Check className="w-4 h-4" aria-hidden="true" />
+                  <span>Сохранено в журнал</span>
+                </>
+              ) : (
+                <>
+                  <BookmarkPlus className="w-4 h-4" aria-hidden="true" />
+                  <span>Сохранить в журнал</span>
+                </>
+              )}
+            </button>
           </div>
 
-          {/* Right Main Stage */}
+          {/* Right Main Stage — Essentials First */}
           <div className="lg:col-span-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 space-y-6">
             {!result ? (
               <div
@@ -368,106 +402,53 @@ export const PowerConverter: React.FC<PowerConverterProps> = ({ onSaveEntry }) =
                 className="py-16 text-center text-sm text-slate-600 dark:text-slate-400"
               >
                 Введите корректное значение. Для линейных единиц мощности, напряжения и тока
-                значение должно быть строго больше нуля; сопротивление тракта Z₀ должно быть
-                положительным.
+                значение должно быть больше нуля; сопротивление тракта должно быть положительным.
               </div>
             ) : (
               <>
-                {/* Primary Calibrated KPI Strip */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pb-6 border-b border-slate-200 dark:border-slate-800">
-                  <div>
-                    <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                      Уровень мощности
-                    </div>
-                    <div className="mt-1.5 flex items-baseline gap-1.5">
-                      <span className="text-2xl sm:text-3xl font-mono tabular-nums font-semibold text-blue-700 dark:text-sky-400">
-                        {formatSignedDb(result.dbm)}
-                      </span>
-                      <span className="text-xs font-mono text-slate-500 dark:text-slate-400">
-                        дБм
-                      </span>
-                    </div>
-                  </div>
-
-                  <div>
-                    <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                      Активная мощность
-                    </div>
-                    <div className="mt-1.5 flex items-baseline gap-1.5">
-                      <span className="text-2xl sm:text-3xl font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-50">
-                        {autoWatts?.formatted}
-                      </span>
-                      <span className="text-xs font-mono text-slate-500 dark:text-slate-400">
-                        {autoWatts?.unit}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div>
-                    <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                      Напряжение СКЗ ({impedanceOhm} Ом)
-                    </div>
-                    <div className="mt-1.5 flex items-baseline gap-1.5">
-                      <span className="text-2xl sm:text-3xl font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-50">
-                        {autoVolts?.formatted}
-                      </span>
-                      <span className="text-xs font-mono text-slate-500 dark:text-slate-400">
-                        {autoVolts?.unit}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div>
-                    <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                      Уровень напряжения
-                    </div>
-                    <div className="mt-1.5 flex items-baseline gap-1.5">
-                      <span className="text-2xl sm:text-3xl font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-50">
-                        {formatMetrologyNumber(result.dbuv, 2)}
-                      </span>
-                      <span className="text-xs font-mono text-slate-500 dark:text-slate-400">
-                        дБмкВ
-                      </span>
-                    </div>
-                  </div>
+                {/* 4 Hero Results (tap any number to copy) */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pb-5 border-b border-slate-200 dark:border-slate-800">
+                  <HeroKpiCard
+                    label="Уровень"
+                    value={formatSignedDb(result.dbm)}
+                    unit="дБм"
+                    accent
+                  />
+                  <HeroKpiCard
+                    label="Мощность"
+                    value={autoWatts?.formatted ?? ''}
+                    unit={autoWatts?.unit ?? ''}
+                  />
+                  <HeroKpiCard
+                    label={`Напряжение СКЗ (${impedanceOhm} Ом)`}
+                    value={autoVolts?.formatted ?? ''}
+                    unit={autoVolts?.unit ?? ''}
+                  />
+                  <HeroKpiCard
+                    label="Уровень напряжения"
+                    value={formatMetrologyNumber(result.dbuv, 2)}
+                    unit="дБмкВ"
+                  />
                 </div>
 
-                {/* Interactive RF Level Benchmarks & Sine-Wave Voltage Geometry */}
-                <RfLevelVisualizer
-                  dbm={result.dbm}
-                  vRms={result.v_rms}
-                  vPeak={result.v_peak}
-                  vPp={result.v_pp}
-                  impedanceOhm={impedanceOhm}
-                  onSelectDbm={(selectedDbm) => {
-                    setUnit('dbm');
-                    setInputStr(String(selectedDbm));
-                  }}
-                />
+                {/* Calm Logarithmic Scale */}
+                <RfLevelScale dbm={result.dbm} />
 
-                {/* Two-column detailed conversion tables */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">
-                  <div>
-                    <h2 className="text-xs font-semibold text-slate-500 dark:text-slate-400 mb-2 px-3 sm:px-4">
-                      Единицы мощности · нажмите число для копирования, «?» — пояснение
-                    </h2>
+                {/* 6 Key Values Upfront */}
+                <div>
+                  <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-2 px-1">
+                    <span className="font-semibold text-slate-700 dark:text-slate-300">
+                      Основные значения
+                    </span>
+                    <span>Нажмите на число, чтобы скопировать</span>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8">
                     <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
-                      <CopyableMetric
-                        label="Децибел-милливатт"
-                        value={formatSignedDb(result.dbm, 3)}
-                        unit="дБм"
-                        helpKey="dbm"
-                      />
                       <CopyableMetric
                         label="Децибел-ватт"
                         value={formatSignedDb(result.dbw, 3)}
                         unit="дБВт"
                         helpKey="dbw"
-                      />
-                      <CopyableMetric
-                        label="Киловатты"
-                        value={formatMetrologyNumber(result.kw, 6)}
-                        unit="кВт"
                       />
                       <CopyableMetric
                         label="Ватты"
@@ -479,58 +460,19 @@ export const PowerConverter: React.FC<PowerConverterProps> = ({ onSaveEntry }) =
                         value={formatMetrologyNumber(result.mw, 4)}
                         unit="мВт"
                       />
-                      <CopyableMetric
-                        label="Микроватты"
-                        value={formatMetrologyNumber(result.uw, 3)}
-                        unit="мкВт"
-                      />
-                      <CopyableMetric
-                        label="Нановатты"
-                        value={formatMetrologyNumber(result.nw, 2)}
-                        unit="нВт"
-                      />
                     </div>
-                  </div>
-
-                  <div>
-                    <h2 className="text-xs font-semibold text-slate-500 dark:text-slate-400 mb-2 px-3 sm:px-4">
-                      Напряжение и ток на нагрузке {impedanceOhm} Ом
-                    </h2>
                     <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
                       <CopyableMetric
-                        label="Напряжение СКЗ (RMS)"
+                        label="Напряжение СКЗ"
                         value={formatMetrologyNumber(result.v_rms, 5)}
                         unit="В"
                         helpKey="v_rms"
                       />
                       <CopyableMetric
-                        label="Напряжение СКЗ (мВ)"
-                        value={formatMetrologyNumber(result.mv_rms, 3)}
-                        unit="мВ"
-                      />
-                      <CopyableMetric
-                        label="Амплитудное (Vpeak)"
-                        value={formatMetrologyNumber(result.v_peak, 5)}
-                        unit="В"
-                        helpKey="v_peak"
-                      />
-                      <CopyableMetric
-                        label="Размах (Vpp)"
+                        label="Размах U_pp"
                         value={formatMetrologyNumber(result.v_pp, 5)}
                         unit="В"
                         helpKey="v_pp"
-                      />
-                      <CopyableMetric
-                        label="Уровень дБмкВ"
-                        value={formatMetrologyNumber(result.dbuv, 2)}
-                        unit="дБмкВ"
-                        helpKey="dbuv"
-                      />
-                      <CopyableMetric
-                        label="Уровень дБВ"
-                        value={formatSignedDb(result.dbv, 2)}
-                        unit="дБВ"
-                        helpKey="dbv"
                       />
                       <CopyableMetric
                         label="Ток СКЗ"
@@ -541,88 +483,158 @@ export const PowerConverter: React.FC<PowerConverterProps> = ({ onSaveEntry }) =
                     </div>
                   </div>
                 </div>
+
+                {/* Expandable Full Table & Sine-Wave Diagram */}
+                <div className="pt-2 border-t border-slate-200 dark:border-slate-800">
+                  <button
+                    type="button"
+                    aria-expanded={showAllUnits}
+                    onClick={() => setShowAllUnits((prev) => !prev)}
+                    className="w-full flex items-center justify-between gap-2 py-2 px-3 rounded-lg text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/70 transition-colors cursor-pointer"
+                  >
+                    <span>Все 14 единиц и синусоида напряжения</span>
+                    {showAllUnits ? (
+                      <ChevronUp className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
+                    ) : (
+                      <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
+                    )}
+                  </button>
+
+                  {showAllUnits && (
+                    <div className="mt-4 space-y-6">
+                      <RfVoltageSineDiagram
+                        vRms={result.v_rms}
+                        vPeak={result.v_peak}
+                        vPp={result.v_pp}
+                        impedanceOhm={impedanceOhm}
+                      />
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-4">
+                        <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                          <CopyableMetric
+                            label="Децибел-милливатт"
+                            value={formatSignedDb(result.dbm, 3)}
+                            unit="дБм"
+                            helpKey="dbm"
+                          />
+                          <CopyableMetric
+                            label="Киловатты"
+                            value={formatMetrologyNumber(result.kw, 6)}
+                            unit="кВт"
+                          />
+                          <CopyableMetric
+                            label="Микроватты"
+                            value={formatMetrologyNumber(result.uw, 3)}
+                            unit="мкВт"
+                          />
+                          <CopyableMetric
+                            label="Нановатты"
+                            value={formatMetrologyNumber(result.nw, 2)}
+                            unit="нВт"
+                          />
+                        </div>
+                        <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                          <CopyableMetric
+                            label="Напряжение СКЗ (мВ)"
+                            value={formatMetrologyNumber(result.mv_rms, 3)}
+                            unit="мВ"
+                          />
+                          <CopyableMetric
+                            label="Амплитудное U_пик"
+                            value={formatMetrologyNumber(result.v_peak, 5)}
+                            unit="В"
+                            helpKey="v_peak"
+                          />
+                          <CopyableMetric
+                            label="Уровень дБВ"
+                            value={formatSignedDb(result.dbv, 2)}
+                            unit="дБВ"
+                            helpKey="dbv"
+                          />
+                          <CopyableMetric
+                            label="Уровень дБмкВ"
+                            value={formatMetrologyNumber(result.dbuv, 2)}
+                            unit="дБмкВ"
+                            helpKey="dbuv"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
               </>
             )}
           </div>
         </div>
-      </section>
+      )}
 
-      {/* Secondary Metrology Tools: dB <-> % Error & GUM RSS Uncertainty Budget */}
-      <section
-        aria-labelledby="uncertainty-section-heading"
-        className="pt-8 border-t border-slate-200 dark:border-slate-800"
-      >
-        <div className="mb-6">
-          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-            Асимметрия допусков · ГОСТ Р 8.736 / JCGM 100 (GUM)
-          </p>
-          <h2
-            id="uncertainty-section-heading"
-            className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-50 mt-1"
-          >
-            Погрешность (дБ ↔ %) и бюджет неопределённости
-          </h2>
-        </div>
+      {/* SUB-TAB 2: BIDIRECTIONAL dB <-> % ERROR */}
+      {subTab === 'error' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div className="lg:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 space-y-5">
+            <ParamHelp
+              label="Перевод погрешности дБ ↔ %"
+              helpKey="error_db_pct"
+              labelClassName="text-base font-semibold text-slate-900 dark:text-slate-50"
+            />
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Bidirectional dB <-> % Converter */}
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 space-y-5">
-            <div className="space-y-3">
-              <ParamHelp
-                label="Перевод погрешности дБ ↔ %"
-                helpKey="error_db_pct"
-                labelClassName="text-base font-semibold text-slate-900 dark:text-slate-50"
-              />
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-800">
-                  <button
-                    type="button"
-                    onClick={() => setErrorMode('power')}
-                    className={`px-3 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                      errorMode === 'power'
-                        ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-sky-400 shadow-xs'
-                        : 'text-slate-600 dark:text-slate-400'
-                    }`}
-                  >
-                    Мощность (10·lg)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setErrorMode('voltage')}
-                    className={`px-3 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                      errorMode === 'voltage'
-                        ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-sky-400 shadow-xs'
-                        : 'text-slate-600 dark:text-slate-400'
-                    }`}
-                  >
-                    Напряжение (20·lg)
-                  </button>
-                </div>
+            <div className="space-y-2">
+              <span className="block text-xs font-medium text-slate-500 dark:text-slate-400">
+                Тип величины
+              </span>
+              <div className="flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setErrorMode('power')}
+                  className={`flex-1 py-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                    errorMode === 'power'
+                      ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-sky-400 shadow-xs'
+                      : 'text-slate-600 dark:text-slate-400'
+                  }`}
+                >
+                  Мощность (10·lg)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setErrorMode('voltage')}
+                  className={`flex-1 py-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                    errorMode === 'voltage'
+                      ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-sky-400 shadow-xs'
+                      : 'text-slate-600 dark:text-slate-400'
+                  }`}
+                >
+                  Напряжение (20·lg)
+                </button>
+              </div>
+            </div>
 
-                <div className="flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-800">
-                  <button
-                    type="button"
-                    onClick={() => setErrorDirection('db_to_pct')}
-                    className={`px-3 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                      errorDirection === 'db_to_pct'
-                        ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
-                        : 'text-slate-600 dark:text-slate-400'
-                    }`}
-                  >
-                    дБ → %
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setErrorDirection('pct_to_db')}
-                    className={`px-3 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                      errorDirection === 'pct_to_db'
-                        ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
-                        : 'text-slate-600 dark:text-slate-400'
-                    }`}
-                  >
-                    % → дБ
-                  </button>
-                </div>
+            <div className="space-y-2">
+              <span className="block text-xs font-medium text-slate-500 dark:text-slate-400">
+                Направление перевода
+              </span>
+              <div className="flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setErrorDirection('db_to_pct')}
+                  className={`flex-1 py-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                    errorDirection === 'db_to_pct'
+                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
+                      : 'text-slate-600 dark:text-slate-400'
+                  }`}
+                >
+                  дБ → %
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setErrorDirection('pct_to_db')}
+                  className={`flex-1 py-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                    errorDirection === 'pct_to_db'
+                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
+                      : 'text-slate-600 dark:text-slate-400'
+                  }`}
+                >
+                  % → дБ
+                </button>
               </div>
             </div>
 
@@ -634,23 +646,43 @@ export const PowerConverter: React.FC<PowerConverterProps> = ({ onSaveEntry }) =
               onChange={setErrorInputStr}
               step={errorDirection === 'db_to_pct' ? 0.1 : 1}
               min={0}
+              size="lg"
               slider={
                 errorDirection === 'db_to_pct'
                   ? { min: 0, max: 6, step: 0.05, minLabel: '0 дБ', maxLabel: '6 дБ' }
                   : { min: 0, max: 50, step: 0.5, minLabel: '0%', maxLabel: '50%' }
               }
             />
+          </div>
 
-            {errorDirection === 'db_to_pct' && dbToPct && (
-              <ErrorAsymmetryDiagram
-                upperPct={dbToPct.upperPercent}
-                lowerPct={dbToPct.lowerPercent}
-              />
-            )}
+          <div className="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 space-y-6">
+            {errorDirection === 'db_to_pct' && dbToPct ? (
+              <>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pb-5 border-b border-slate-200 dark:border-slate-800">
+                  <HeroKpiCard
+                    label="Верхняя граница"
+                    value={`+${formatMetrologyNumber(dbToPct.upperPercent, 2)}`}
+                    unit="%"
+                    accent
+                  />
+                  <HeroKpiCard
+                    label="Нижняя граница"
+                    value={formatMetrologyNumber(dbToPct.lowerPercent, 2)}
+                    unit="%"
+                  />
+                  <HeroKpiCard
+                    label="Средний допуск"
+                    value={`±${formatMetrologyNumber(dbToPct.symmetricApproxPercent, 2)}`}
+                    unit="%"
+                  />
+                </div>
 
-            <div className="pt-3 border-t border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800/80">
-              {errorDirection === 'db_to_pct' && dbToPct ? (
-                <>
+                <ErrorAsymmetryDiagram
+                  upperPct={dbToPct.upperPercent}
+                  lowerPct={dbToPct.lowerPercent}
+                />
+
+                <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
                   <CopyableMetric
                     label="Верхняя граница (+ΔдБ)"
                     value={`+${formatMetrologyNumber(dbToPct.upperPercent, 3)}`}
@@ -663,14 +695,27 @@ export const PowerConverter: React.FC<PowerConverterProps> = ({ onSaveEntry }) =
                     unit="%"
                     subtext={`Множитель ×${formatMetrologyNumber(dbToPct.lowerRatio, 4)}`}
                   />
-                  <CopyableMetric
-                    label="Усреднённый симметричный допуск"
-                    value={`±${formatMetrologyNumber(dbToPct.symmetricApproxPercent, 3)}`}
-                    unit="%"
+                </div>
+              </>
+            ) : errorDirection === 'pct_to_db' && pctToDb ? (
+              <>
+                <div className="grid grid-cols-2 gap-4 pb-5 border-b border-slate-200 dark:border-slate-800">
+                  <HeroKpiCard
+                    label="Отклонение (+%)"
+                    value={formatSignedDb(pctToDb.plusDb, 3)}
+                    unit="дБ"
+                    accent
                   />
-                </>
-              ) : errorDirection === 'pct_to_db' && pctToDb ? (
-                <>
+                  <HeroKpiCard
+                    label="Отклонение (−%)"
+                    value={
+                      pctToDb.minusDb !== null ? formatSignedDb(pctToDb.minusDb, 3) : '—'
+                    }
+                    unit={pctToDb.minusDb !== null ? 'дБ' : ''}
+                  />
+                </div>
+
+                <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
                   <CopyableMetric
                     label="Положительное отклонение (+%)"
                     value={formatSignedDb(pctToDb.plusDb, 3)}
@@ -679,28 +724,38 @@ export const PowerConverter: React.FC<PowerConverterProps> = ({ onSaveEntry }) =
                   <CopyableMetric
                     label="Отрицательное отклонение (−%)"
                     value={
-                      pctToDb.minusDb !== null ? formatSignedDb(pctToDb.minusDb, 3) : 'Не определено (≥100%)'
+                      pctToDb.minusDb !== null
+                        ? formatSignedDb(pctToDb.minusDb, 3)
+                        : 'Не определено (≥100%)'
                     }
                     unit={pctToDb.minusDb !== null ? 'дБ' : ''}
                   />
-                </>
-              ) : (
-                <p className="py-4 text-sm text-slate-500 dark:text-slate-400">
-                  Введите неотрицательное числовое значение погрешности.
-                </p>
-              )}
-            </div>
+                </div>
+              </>
+            ) : (
+              <p className="py-12 text-center text-sm text-slate-500 dark:text-slate-400">
+                Введите неотрицательное числовое значение погрешности.
+              </p>
+            )}
           </div>
+        </div>
+      )}
 
-          {/* RSS Uncertainty Budget */}
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 space-y-5">
-            <div className="space-y-3">
-              <ParamHelp
-                label="Суммирование неопределённостей (RSS)"
-                helpKey="rss_budget"
-                labelClassName="text-base font-semibold text-slate-900 dark:text-slate-50"
-              />
-              <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-800">
+      {/* SUB-TAB 3: GUM RSS UNCERTAINTY BUDGET */}
+      {subTab === 'rss' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div className="lg:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 space-y-5">
+            <ParamHelp
+              label="Суммирование неопределённостей (RSS)"
+              helpKey="rss_budget"
+              labelClassName="text-base font-semibold text-slate-900 dark:text-slate-50"
+            />
+
+            <div className="space-y-2">
+              <span className="block text-xs font-medium text-slate-500 dark:text-slate-400">
+                Коэффициент охвата (доверительная вероятность)
+              </span>
+              <div className="flex items-center gap-1 p-1 rounded-lg bg-slate-100 dark:bg-slate-800">
                 {[
                   { k: 1, label: 'k = 1 (68%)' },
                   { k: 2, label: 'k = 2 (95%)' },
@@ -710,7 +765,7 @@ export const PowerConverter: React.FC<PowerConverterProps> = ({ onSaveEntry }) =
                     key={item.k}
                     type="button"
                     onClick={() => setCoverageK(item.k)}
-                    className={`px-2.5 py-1 text-xs font-mono font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    className={`flex-1 py-2 text-xs font-mono font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
                       coverageK === item.k
                         ? 'bg-white dark:bg-slate-900 text-blue-700 dark:text-sky-400 shadow-xs'
                         : 'text-slate-600 dark:text-slate-400'
@@ -722,59 +777,133 @@ export const PowerConverter: React.FC<PowerConverterProps> = ({ onSaveEntry }) =
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="space-y-4">
               <MetrologyNumberField
                 id="u-instrument"
-                label="Прибор u₁"
+                label="Прибор u_1"
                 unitLabel="%"
                 value={uInstrument}
                 onChange={setUInstrument}
                 step={0.1}
                 min={0}
                 size="sm"
+                helpKey="u_instrument"
               />
               <MetrologyNumberField
                 id="u-standard"
-                label="Эталон u₂"
+                label="Эталон u_2"
                 unitLabel="%"
                 value={uStandard}
                 onChange={setUStandard}
                 step={0.1}
                 min={0}
                 size="sm"
+                helpKey="u_standard"
               />
               <MetrologyNumberField
                 id="u-mismatch"
-                label="Рассоглас. u₃"
+                label="Рассогласование u_3"
                 unitLabel="%"
                 value={uMismatch}
                 onChange={setUMismatch}
                 step={0.1}
                 min={0}
                 size="sm"
+                helpKey="u_mismatch"
               />
             </div>
 
-            {rssResult && (
-              <RssVarianceChart
-                u1={parseLocaleNumber(uInstrument) || 0}
-                u2={parseLocaleNumber(uStandard) || 0}
-                u3={parseLocaleNumber(uMismatch) || 0}
-              />
-            )}
+            {/* Plain-language collapsible cheat-sheet */}
+            <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60">
+              <button
+                type="button"
+                aria-expanded={showRssGuide}
+                onClick={() => setShowRssGuide((prev) => !prev)}
+                className="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 text-left text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-blue-700 dark:hover:text-sky-400 transition-colors cursor-pointer"
+              >
+                <span className="inline-flex items-center gap-2">
+                  <Info className="w-4 h-4 text-blue-600 dark:text-sky-400 shrink-0" aria-hidden="true" />
+                  <span>
+                    <MathText text="Как перевести паспортные данные в u_1, u_2, u_3?" />
+                  </span>
+                </span>
+                {showRssGuide ? (
+                  <ChevronUp className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
+                ) : (
+                  <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" aria-hidden="true" />
+                )}
+              </button>
 
-            <div className="pt-3 border-t border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800/80">
-              {rssResult ? (
-                <>
+              {showRssGuide && (
+                <div className="px-3.5 pb-3.5 pt-1 border-t border-slate-200/80 dark:border-slate-800 space-y-2 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                  <p>
+                    <strong className="text-slate-800 dark:text-slate-100">
+                      1. Предел из паспорта (±Δ) → <MathText text="u_1" />:
+                    </strong>{' '}
+                    разделите на <strong className="font-mono">√3 ≈ 1,73</strong>. Например, ±2,6% →{' '}
+                    <span className="font-mono">1,50%</span>.
+                  </p>
+                  <p>
+                    <strong className="text-slate-800 dark:text-slate-100">
+                      2. Свидетельство о калибровке (U) → <MathText text="u_2" />:
+                    </strong>{' '}
+                    разделите на <span className="font-mono">k</span> (обычно{' '}
+                    <strong className="font-mono">÷ 2</strong>).
+                  </p>
+                  <p>
+                    <strong className="text-slate-800 dark:text-slate-100">
+                      3. Рассогласование ВЧ (M) → <MathText text="u_3" />:
+                    </strong>{' '}
+                    разделите предел на <strong className="font-mono">√2 ≈ 1,41</strong>.
+                  </p>
+                  <p className="pt-1 text-slate-500 dark:text-slate-400">
+                    Подробная памятка с примером — во вкладке <strong>«Справочник → Неопределённость»</strong>.
+                  </p>
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 sm:p-6 space-y-6">
+            {rssResult ? (
+              <>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pb-5 border-b border-slate-200 dark:border-slate-800">
+                  <HeroKpiCard
+                    label={`Расширенная U (k = ${rssResult.coverageFactor})`}
+                    value={`±${formatMetrologyNumber(rssResult.expandedPercent, 2)}`}
+                    unit="%"
+                    accent
+                  />
+                  <HeroKpiCard
+                    label="Суммарная u_c"
+                    value={`±${formatMetrologyNumber(rssResult.combinedPercent, 2)}`}
+                    unit="%"
+                  />
+                  <HeroKpiCard
+                    label="В дБ (мощность)"
+                    value={`±${formatMetrologyNumber(rssResult.expandedDbPower, 2)}`}
+                    unit="дБ"
+                  />
+                </div>
+
+                <RssVarianceChart
+                  u1={parseLocaleNumber(uInstrument) || 0}
+                  u2={parseLocaleNumber(uStandard) || 0}
+                  u3={parseLocaleNumber(uMismatch) || 0}
+                />
+
+                <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
                   <CopyableMetric
                     label="Суммарная стандартная u_c"
                     value={`±${formatMetrologyNumber(rssResult.combinedPercent, 3)}`}
                     unit="%"
+                    helpKey="u_combined"
                   />
                   <CopyableMetric
                     label={`Расширенная неопределённость U (k = ${rssResult.coverageFactor})`}
                     value={`±${formatMetrologyNumber(rssResult.expandedPercent, 3)}`}
                     unit="%"
+                    helpKey="u_expanded"
                     emphasized
                   />
                   <CopyableMetric
@@ -782,16 +911,16 @@ export const PowerConverter: React.FC<PowerConverterProps> = ({ onSaveEntry }) =
                     value={`±${formatMetrologyNumber(rssResult.expandedDbPower, 3)} / ±${formatMetrologyNumber(rssResult.expandedDbVoltage, 3)}`}
                     unit="дБ"
                   />
-                </>
-              ) : (
-                <p className="py-4 text-sm text-slate-500 dark:text-slate-400">
-                  Укажите неотрицательные составляющие неопределённости.
-                </p>
-              )}
-            </div>
+                </div>
+              </>
+            ) : (
+              <p className="py-12 text-center text-sm text-slate-500 dark:text-slate-400">
+                Укажите неотрицательные составляющие неопределённости.
+              </p>
+            )}
           </div>
         </div>
-      </section>
+      )}
     </div>
   );
 };

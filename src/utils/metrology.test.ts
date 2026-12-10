@@ -9,6 +9,8 @@ import {
   calculateRfLink,
   calculateAntennaField,
   calculatePulseMetrics,
+  formatMetrologyNumber,
+  formatMetricWithPrefix,
 } from './metrology';
 import {
   classifyRfPowerLevel,
@@ -21,6 +23,7 @@ import {
   stepNumericString,
   toggleNumericSign,
 } from './inputHelpers';
+import { parseMathTokens, mathToPlainText } from './mathFormat';
 
 function assertApprox(actual: number, expected: number, tolerance = 1e-3) {
   assert.ok(
@@ -217,5 +220,75 @@ test('toggleNumericSign flips sign cleanly on mobile inputs', () => {
   assert.equal(toggleNumericSign(''), '-');
   assert.equal(toggleNumericSign('-'), '');
 });
+
+test('parseMathTokens converts underscores, exponents, scientific notation, and Unicode scripts cleanly', () => {
+  assert.deepEqual(parseMathTokens('u_c, t_r, U_СКЗ, G_диполь'), [
+    { type: 'text', content: 'u' },
+    { type: 'sub', content: 'c' },
+    { type: 'text', content: ', t' },
+    { type: 'sub', content: 'r' },
+    { type: 'text', content: ', U' },
+    { type: 'sub', content: 'СКЗ' },
+    { type: 'text', content: ', G' },
+    { type: 'sub', content: 'диполь' },
+  ]);
+
+  // Combined subscript + superscript (both U²_СКЗ and U_{СКЗ}^2)
+  assert.deepEqual(parseMathTokens('P = U_{СКЗ}^2 / Z_0'), [
+    { type: 'text', content: 'P = U' },
+    { type: 'sub', content: 'СКЗ' },
+    { type: 'sup', content: '2' },
+    { type: 'text', content: ' / Z' },
+    { type: 'sub', content: '0' },
+  ]);
+  assert.deepEqual(parseMathTokens('U²_СКЗ'), [
+    { type: 'text', content: 'U' },
+    { type: 'sub', content: 'СКЗ' },
+    { type: 'sup', content: '2' },
+  ]);
+
+  // Scientific notation 1,000e-6 -> 1,000 × 10^-6
+  assert.deepEqual(parseMathTokens('1,000e-6'), [
+    { type: 'text', content: '1,000 × 10' },
+    { type: 'sup', content: '−6' },
+  ]);
+
+  // Complex parenthesized & braced exponents
+  assert.deepEqual(parseMathTokens('10^((P(дБм) − 30) / 10)'), [
+    { type: 'text', content: '10' },
+    { type: 'sup', content: '(P(дБм) − 30) / 10' },
+  ]);
+  assert.deepEqual(parseMathTokens('1,380 649 × 10^{-23}'), [
+    { type: 'text', content: '1,380 649 × 10' },
+    { type: 'sup', content: '−23' },
+  ]);
+
+  // Unicode superscripts & subscripts normalized
+  assert.deepEqual(parseMathTokens('uᵢ² / u_c²'), [
+    { type: 'text', content: 'u' },
+    { type: 'sub', content: 'i' },
+    { type: 'sup', content: '2' },
+    { type: 'text', content: ' / u' },
+    { type: 'sub', content: 'c' },
+    { type: 'sup', content: '2' },
+  ]);
+
+  assert.equal(mathToPlainText('U_{СКЗ}^2'), 'U СКЗ^2');
+});
+
+test('formatMetrologyNumber and formatMetricWithPrefix never output raw e-/e+ notation', () => {
+  const microKw = formatMetrologyNumber(1e-6, 6);
+  assert.equal(microKw, '1,000 × 10⁻⁶');
+  assert.ok(!/[eE][+-]/.test(microKw));
+
+  const huge = formatMetrologyNumber(2.5e9, 4);
+  assert.equal(huge, '2,500 × 10⁹');
+  assert.ok(!/[eE][+-]/.test(huge));
+
+  const tinyPrefix = formatMetricWithPrefix(1e-15, 'Вт');
+  assert.equal(tinyPrefix.formatted, '1,00 × 10⁻¹⁵');
+  assert.equal(tinyPrefix.unit, 'Вт');
+});
+
 
 

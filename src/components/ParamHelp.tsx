@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { HelpCircle, X } from 'lucide-react';
 import { PARAM_HELP, ParamExplanation } from '../data/paramExplanations';
+import { MathText } from './MathText';
+import { mathToPlainText } from '../utils/mathFormat';
 
 export function getParamHelp(
   helpKey?: string,
@@ -21,27 +23,30 @@ export const ParamHelpButton: React.FC<ParamHelpButtonProps> = ({
   open,
   onToggle,
   compact = false,
-}) => (
-  <button
-    type="button"
-    onClick={(e) => {
-      e.stopPropagation();
-      onToggle();
-    }}
-    aria-expanded={open}
-    aria-label={`Пояснение: ${title}`}
-    title={`Что это: ${title}`}
-    className={`inline-flex items-center justify-center rounded-full transition-colors cursor-pointer shrink-0 ${
-      compact ? 'w-6 h-6' : 'w-7 h-7'
-    } ${
-      open
-        ? 'text-blue-700 dark:text-sky-300 bg-blue-100/90 dark:bg-sky-900/60'
-        : 'text-slate-400 dark:text-slate-500 hover:text-blue-700 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800'
-    }`}
-  >
-    <HelpCircle className={compact ? 'w-3.5 h-3.5' : 'w-4 h-4'} aria-hidden="true" />
-  </button>
-);
+}) => {
+  const plainTitle = mathToPlainText(title);
+  return (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation();
+        onToggle();
+      }}
+      aria-expanded={open}
+      aria-label={`Пояснение: ${plainTitle}`}
+      title={`Что это: ${plainTitle}`}
+      className={`inline-flex items-center justify-center rounded-full transition-colors cursor-pointer shrink-0 ${
+        compact ? 'w-6 h-6' : 'w-7 h-7'
+      } ${
+        open
+          ? 'text-blue-700 dark:text-sky-300 bg-blue-100/90 dark:bg-sky-900/60'
+          : 'text-slate-400 dark:text-slate-500 hover:text-blue-700 dark:hover:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+      }`}
+    >
+      <HelpCircle className={compact ? 'w-3.5 h-3.5' : 'w-4 h-4'} aria-hidden="true" />
+    </button>
+  );
+};
 
 interface ParamHelpNoteProps {
   info: ParamExplanation;
@@ -60,7 +65,9 @@ export const ParamHelpNote: React.FC<ParamHelpNoteProps> = ({
     className={`w-full rounded-lg border border-blue-200/90 dark:border-sky-800/80 bg-blue-50/80 dark:bg-sky-950/55 p-3 text-left text-xs leading-relaxed text-slate-700 dark:text-slate-200 ${className}`}
   >
     <div className="flex items-start justify-between gap-2 mb-1">
-      <span className="font-semibold text-slate-900 dark:text-slate-50">{info.title}</span>
+      <span className="font-semibold text-slate-900 dark:text-slate-50">
+        <MathText text={info.title} />
+      </span>
       <button
         type="button"
         onClick={onClose}
@@ -70,10 +77,12 @@ export const ParamHelpNote: React.FC<ParamHelpNoteProps> = ({
         <X className="w-3.5 h-3.5" aria-hidden="true" />
       </button>
     </div>
-    <p className="text-slate-700 dark:text-slate-300">{info.summary}</p>
+    <p className="text-slate-700 dark:text-slate-300">
+      <MathText text={info.summary} />
+    </p>
     {info.formula && (
-      <div className="mt-1.5 font-mono text-[11px] font-medium text-blue-800 dark:text-sky-300 bg-white/85 dark:bg-slate-900/75 border border-blue-200/60 dark:border-sky-800/60 rounded px-2 py-1 inline-block break-all">
-        {info.formula}
+      <div className="mt-1.5 font-mono text-[11px] font-medium text-blue-800 dark:text-sky-300 bg-white/85 dark:bg-slate-900/75 border border-blue-200/60 dark:border-sky-800/60 rounded px-2.5 py-1.5 inline-block break-words leading-relaxed">
+        <MathText text={info.formula} />
       </div>
     )}
   </div>
@@ -105,16 +114,18 @@ export const ParamHelp: React.FC<ParamHelpProps> = ({
 
   if (!info && !label) return null;
 
+  const renderedLabel = typeof label === 'string' ? <MathText text={label} /> : label;
+
   return (
     <div className="w-full">
       <div className="flex items-center gap-1.5 flex-wrap">
         {label &&
           (htmlFor ? (
             <label htmlFor={htmlFor} className={labelClassName}>
-              {label}
+              {renderedLabel}
             </label>
           ) : (
-            <span className={labelClassName}>{label}</span>
+            <span className={labelClassName}>{renderedLabel}</span>
           ))}
         {info && (
           <ParamHelpButton

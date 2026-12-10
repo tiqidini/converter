@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { Check, Copy, Download, Trash2 } from 'lucide-react';
 import { JournalCategory, JournalEntry } from '../types/history';
+import { MathText } from './MathText';
+import { mathToPlainText } from '../utils/mathFormat';
 
 interface JournalViewProps {
   entries: JournalEntry[];
@@ -42,9 +44,11 @@ export const JournalView: React.FC<JournalViewProps> = ({
   };
 
   const copyEntry = (entry: JournalEntry) => {
-    const line = `${entry.title} | Вход: ${entry.inputSummary} | Результат: ${entry.resultSummary}${
-      entry.note ? ` | Примечание: ${entry.note}` : ''
-    }`;
+    const line = mathToPlainText(
+      `${entry.title} | Вход: ${entry.inputSummary} | Результат: ${entry.resultSummary}${
+        entry.note ? ` | Примечание: ${entry.note}` : ''
+      }`
+    );
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(line).catch(() => {});
     }
@@ -54,7 +58,7 @@ export const JournalView: React.FC<JournalViewProps> = ({
 
   const exportCsv = () => {
     const headers = ['Дата', 'Раздел', 'Наименование', 'Входные данные', 'Результат', 'Примечание'];
-    const escapeCell = (s: string) => `"${s.replace(/"/g, '""')}"`;
+    const escapeCell = (s: string) => `"${mathToPlainText(s).replace(/"/g, '""')}"`;
     const rows = filtered.map((e) => [
       formatTimestamp(e.timestamp),
       CATEGORY_LABELS[e.category],
@@ -183,17 +187,17 @@ export const JournalView: React.FC<JournalViewProps> = ({
                   <time className="font-mono tabular-nums">{formatTimestamp(entry.timestamp)}</time>
                 </div>
                 <h2 className="text-base font-semibold text-slate-900 dark:text-slate-50">
-                  {entry.title}
+                  <MathText text={entry.title} />
                 </h2>
                 <div className="text-xs font-mono tabular-nums text-slate-600 dark:text-slate-400">
-                  Вход: {entry.inputSummary}
+                  Вход: <MathText text={entry.inputSummary} />
                 </div>
                 <div className="text-sm font-mono tabular-nums font-medium text-slate-900 dark:text-slate-100">
-                  {entry.resultSummary}
+                  <MathText text={entry.resultSummary} />
                 </div>
                 {entry.note && (
                   <p className="text-xs text-slate-500 dark:text-slate-400 pt-0.5">
-                    Примечание: {entry.note}
+                    Примечание: <MathText text={entry.note} />
                   </p>
                 )}
               </div>
