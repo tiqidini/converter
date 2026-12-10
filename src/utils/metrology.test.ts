@@ -13,7 +13,13 @@ import {
   formatMetrologyNumber,
   formatMetricWithPrefix,
 } from './metrology';
-import { calculateGraphiteBench } from './rfBench';
+import {
+  calculateGraphiteBench,
+  benchPowerToDbm,
+  dbmToBenchPower,
+  getP623AGainDbi,
+  HORN_PRESETS,
+} from './rfBench';
 import {
   classifyRfPowerLevel,
   calculateRssVarianceShares,
@@ -26,6 +32,13 @@ import {
   toggleNumericSign,
 } from './inputHelpers';
 import { parseMathTokens, mathToPlainText } from './mathFormat';
+import {
+  evaluateHornPatternDb,
+  evaluateHornPatternField,
+  patternDbToNormalizedRadius,
+  gainDbToHeatmapRgb,
+  compute3DBenchLayout,
+} from './radiationPattern3d';
 
 function assertApprox(actual: number, expected: number, tolerance = 1e-3) {
   assert.ok(
@@ -325,6 +338,7 @@ test('Graphite dust cloud bench computes far-field, Fresnel zone, attenuation, a
     txGainDbi: 15,
     rxGainDbi: 15,
     hornApertureCm: 12,
+    antennaHeightM: 1.5,
     txCableLossDb: 1.5,
     rxCableLossDb: 1.5,
     hornVswr: 1.3,
@@ -359,6 +373,7 @@ test('Graphite dust cloud bench computes far-field, Fresnel zone, attenuation, a
     txGainDbi: 15,
     rxGainDbi: 15,
     hornApertureCm: 12,
+    antennaHeightM: 1.5,
     txCableLossDb: 1.5,
     rxCableLossDb: 1.5,
     hornVswr: 1.3,
@@ -380,6 +395,113 @@ test('Graphite dust cloud bench computes far-field, Fresnel zone, attenuation, a
   assertApprox(meas.specificAlphaDbPerM, 15, 1e-6);
   assertApprox(meas.penetrationPct, 6.3096, 1e-2);
 });
+
+test('P6-23A horn preset, power unit conversions (W/mW/uW/dBm), and >10 m ground height geometry work accurately', () => {
+  // Power conversions for Soviet microwave generators & wattmeters
+  assertApprox(benchPowerToDbm(10, 'mw'), 10, 1e-6);
+  assertApprox(benchPowerToDbm(1, 'w'), 30, 1e-6);
+  assertApprox(benchPowerToDbm(100, 'uw'), -10, 1e-6);
+  assertApprox(benchPowerToDbm(-25, 'dbm'), -25, 1e-6);
+  assert.ok(Number.isNaN(benchPowerToDbm(0, 'mw')));
+  assertApprox(dbmToBenchPower(20, 'mw'), 100, 1e-4);
+  assertApprox(dbmToBenchPower(30, 'w'), 1, 1e-6);
+
+  // P6-23A gain rises with frequency across 1–12 GHz
+  const g24 = getP623AGainDbi(2.4);
+  const g10 = getP623AGainDbi(10);
+  assert.ok(g24 > 9 && g24 < 14);
+  assert.ok(g10 > g24 && g10 <= 21);
+
+  // 15 m range, h = 1.5 m above ground, P6-23A (D = 42.5 cm) at 10 GHz
+  const longRange = calculateGraphiteBench({
+    mode: 'estimate',
+    freqGhz: 10,
+    genPowerDbm: benchPowerToDbm(10, 'mw'),
+    txGainDbi: g10,
+    rxGainDbi: g10,
+    hornApertureCm: HORN_PRESETS.p6_23a.apertureCm,
+    antennaHeightM: 1.5,
+    txCableLossDb: 1.5,
+    rxCableLossDb: 1.5,
+    hornVswr: HORN_PRESETS.p6_23a.vswr,
+    distanceM: 15,
+    detectorType: 'receiver',
+    detectorNoiseFloorDbm: -115,
+    detectorMaxInputDbm: 0,
+    requiredDynamicMarginDb: 30,
+    cloudThicknessM: 1.0,
+    cloudWidthM: 2.5,
+    dustConcentrationGm3: 80,
+    dustRegime: 'coarse_flakes',
+    customAlphaDbPerM: 15,
+    measuredBaselineDbm: -28,
+    measuredCloudDbm: -41,
+  });
+  assert.ok(longRange);
+  // Far-field for D = 42.5 cm at 10 GHz is ~12.05 m -> 15 m is safely in far-field
+  assertApprox(longRange.farFieldM, 12.05, 0.1);
+  assert.equal(longRange.isFarField, true);
+  assert.equal(longRange.groundClearanceSafe, true);
+  // Grazing angle atan(2*1.5 / 15) = atan(0.2) ≈ 11.31 deg
+  assertApprox(longRange.groundGrazingAngleDeg, 11.31, 0.05);
+  assert.equal(longRange.groundReflectionInMainLobe, false);
+  assert.ok(longRange.recommendedMaxDistM > 50);
+});
+
+test('3D horn radiation pattern hits 0 dB on-axis, -3 dB at half beamwidth, and forms lower sidelobes/backlobe', () => {
+  const bw = 20; // 20 deg -3 dB beamwidth -> half beamwidth = 10 deg
+  assertApprox(evaluateHornPatternField(0, 0, bw), 1.0, 1e-6);
+  assertApprox(evaluateHornPatternDb(0, 0, bw), 0.0, 1e-4);
+
+  // At phi = PI/4 (average E/H plane), theta = bw / 2 should be -3.01 dB
+  const halfBwRad = ((bw / 2) * Math.PI) / 180;
+  const dbAt3dB = evaluateHornPatternDb(halfBwRad, Math.PI / 4, bw);
+  assertApprox(dbAt3dB, -3.01, 0.25);
+
+  // Sidelobe region & backlobe must be substantially lower than boresight
+  const dbSide = evaluateHornPatternDb((35 * Math.PI) / 180, Math.PI / 4, bw);
+  const dbBack = evaluateHornPatternDb(Math.PI, 0, bw);
+  assert.ok(dbSide < -10 && dbSide >= -30, `Expected sidelobe < -10 dB, got ${dbSide}`);
+  assert.ok(dbBack < -20 && dbBack >= -30, `Expected backlobe < -20 dB, got ${dbBack}`);
+
+  // Normalized radius and heatmap RGB bounds
+  assertApprox(patternDbToNormalizedRadius(0, -30), 1.0, 1e-6);
+  assertApprox(patternDbToNormalizedRadius(-30, -30), 0.03, 1e-6);
+  const [rPeak, gPeak, bPeak] = gainDbToHeatmapRgb(0, -30);
+  const [rLow, , bLow] = gainDbToHeatmapRgb(-30, -30);
+  assert.ok(rPeak > 0.9 && gPeak < 0.4 && bPeak < 0.4);
+  assert.ok(bLow > rLow);
+});
+
+test('3D bench layout preserves 1:1 span at 15 m, handles 50 m cleanly, and builds valid camera presets', () => {
+  const layout15 = compute3DBenchLayout({
+    distanceM: 15,
+    antennaHeightM: 1.5,
+    farFieldM: 12.05,
+    fresnelRadiusM: 0.335,
+    cloudThicknessM: 1.0,
+    cloudWidthM: 2.5,
+  });
+  assertApprox(layout15.sceneSpan, 15, 1e-6);
+  assertApprox(layout15.txX, -7.5, 1e-6);
+  assertApprox(layout15.rxX, 7.5, 1e-6);
+  assertApprox(layout15.antennaY, 1.5, 1e-6);
+  assert.ok(layout15.patternRadius > 1.5 && layout15.patternRadius <= 5.5);
+  assert.ok(layout15.cameraPresets.overview.position.z > 6);
+  assert.ok(layout15.cameraPresets.top.position.y > 8);
+
+  const layout50 = compute3DBenchLayout({
+    distanceM: 50,
+    antennaHeightM: 1.5,
+    farFieldM: 12.05,
+    fresnelRadiusM: 0.61,
+    cloudThicknessM: 2.0,
+    cloudWidthM: 4.0,
+  });
+  assert.ok(layout50.sceneSpan > 24 && layout50.sceneSpan < 50);
+  assert.ok(layout50.hardwareScale <= 1.85);
+});
+
 
 
 

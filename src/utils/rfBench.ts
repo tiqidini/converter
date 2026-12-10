@@ -3,6 +3,99 @@ import { SPEED_OF_LIGHT, FREE_SPACE_IMPEDANCE } from './metrology';
 export type DetectorType = 'power_meter' | 'receiver';
 export type BenchMode = 'estimate' | 'measure';
 export type GraphiteRegime = 'fine_dry' | 'coarse_flakes' | 'humid_dense' | 'custom';
+export type BenchPowerUnit = 'dbm' | 'w' | 'mw' | 'uw';
+export type HornPresetKey = 'p6_23a' | 'compact_x' | 'custom';
+
+export interface HornPresetSpec {
+  key: HornPresetKey;
+  apertureCm: number;
+  vswr: number;
+  minFreqGhz: number;
+  maxFreqGhz: number;
+  getGainDbi: (freqGhz: number) => number;
+}
+
+/**
+ * Soviet broadband measuring double-ridged horn antenna П6-23А (1–12 GHz, 50 Ohm, 7/3.04 mm).
+ * Physical aperture: ~42.5 × 32.5 cm (max linear dimension D ≈ 42.5 cm), VSWR ≤ 1.5.
+ * Passport effective area A_eff ≥ 150 cm² (1–6 GHz) and ≥ 130 cm² (6–12 GHz),
+ * corresponding to typical gain from ~7 dBi at 1 GHz to ~20 dBi at 10–12 GHz.
+ */
+export function getP623AGainDbi(freqGhz: number): number {
+  const f = Math.max(0.5, Math.min(20, freqGhz));
+  const lambdaM = SPEED_OF_LIGHT / (f * 1e9);
+  // Passport effective area tapers gently across 1–12 GHz (~150 cm² at <=6 GHz, ~130 cm² above 6 GHz)
+  // with realistic double-ridge efficiency factor at the upper edge of the band.
+  const aEffM2 =
+    f <= 6
+      ? 0.015
+      : Math.max(0.0085, 0.0135 - ((f - 6) / 6) * 0.0042);
+  const rawGainLinear = (4 * Math.PI * aEffM2) / (lambdaM * lambdaM);
+  const gainDbi = 10 * Math.log10(Math.max(1.5, rawGainLinear));
+  return Math.max(6.5, Math.min(20.5, Math.round(gainDbi * 10) / 10));
+}
+
+export const HORN_PRESETS: Record<HornPresetKey, HornPresetSpec> = {
+  p6_23a: {
+    key: 'p6_23a',
+    apertureCm: 42.5,
+    vswr: 1.45,
+    minFreqGhz: 1,
+    maxFreqGhz: 12,
+    getGainDbi: getP623AGainDbi,
+  },
+  compact_x: {
+    key: 'compact_x',
+    apertureCm: 12,
+    vswr: 1.35,
+    minFreqGhz: 2,
+    maxFreqGhz: 26,
+    getGainDbi: () => 15,
+  },
+  custom: {
+    key: 'custom',
+    apertureCm: 20,
+    vswr: 1.4,
+    minFreqGhz: 0.1,
+    maxFreqGhz: 100,
+    getGainDbi: () => 15,
+  },
+};
+
+/**
+ * Converts a power value entered in dBm, W, mW, or µW into dBm.
+ * Returns NaN for non-positive linear power values.
+ */
+export function benchPowerToDbm(value: number, unit: BenchPowerUnit): number {
+  if (!Number.isFinite(value)) return Number.NaN;
+  if (unit === 'dbm') return value;
+  if (value <= 0) return Number.NaN;
+  switch (unit) {
+    case 'w':
+      return 10 * Math.log10(value) + 30;
+    case 'mw':
+      return 10 * Math.log10(value);
+    case 'uw':
+      return 10 * Math.log10(value) - 30;
+  }
+}
+
+/**
+ * Converts a power value in dBm into the requested display/input unit (dBm, W, mW, µW).
+ */
+export function dbmToBenchPower(dbm: number, unit: BenchPowerUnit): number {
+  if (!Number.isFinite(dbm)) return Number.NaN;
+  switch (unit) {
+    case 'dbm':
+      return dbm;
+    case 'w':
+      return Math.pow(10, (dbm - 30) / 10);
+    case 'mw':
+      return Math.pow(10, dbm / 10);
+    case 'uw':
+      return Math.pow(10, (dbm + 30) / 10);
+  }
+}
 
 export interface GraphiteBenchInputs {
   mode: BenchMode;
@@ -11,6 +104,7 @@ export interface GraphiteBenchInputs {
   txGainDbi: number;
   rxGainDbi: number;
   hornApertureCm: number;
+  antennaHeightM: number;
   txCableLossDb: number;
   rxCableLossDb: number;
   hornVswr: number;
@@ -25,7 +119,7 @@ export interface GraphiteBenchInputs {
   dustConcentrationGm3: number;
   dustRegime: GraphiteRegime;
   customAlphaDbPerM: number;
-  // Measure mode actual readings
+  // Measure mode actual readings (in dBm)
   measuredBaselineDbm: number;
   measuredCloudDbm: number;
 }
@@ -39,6 +133,11 @@ export interface GraphiteBenchResult {
   isFarField: boolean;
   fresnelRadiusM: number;
   minClearanceM: number;
+  antennaHeightM: number;
+  groundClearanceSafe: boolean;
+  groundGrazingAngleDeg: number;
+  groundPathDiffCm: number;
+  groundReflectionInMainLobe: boolean;
   beamwidthDeg: number;
   beamSpotDiameterM: number;
   diffractionSafe: boolean;
@@ -102,6 +201,7 @@ export function calculateGraphiteBench(inputs: GraphiteBenchInputs): GraphiteBen
     txGainDbi,
     rxGainDbi,
     hornApertureCm,
+    antennaHeightM,
     txCableLossDb,
     rxCableLossDb,
     hornVswr,
@@ -126,6 +226,8 @@ export function calculateGraphiteBench(inputs: GraphiteBenchInputs): GraphiteBen
     distanceM <= 0 ||
     !Number.isFinite(hornApertureCm) ||
     hornApertureCm <= 0 ||
+    !Number.isFinite(antennaHeightM) ||
+    antennaHeightM <= 0 ||
     !Number.isFinite(hornVswr) ||
     hornVswr < 1 ||
     !Number.isFinite(cloudThicknessM) ||
@@ -157,14 +259,23 @@ export function calculateGraphiteBench(inputs: GraphiteBenchInputs): GraphiteBen
   // First Fresnel zone radius at midpoint: r1 = 0.5 * sqrt(lambda * R)
   const fresnelRadiusM = 0.5 * Math.sqrt(wavelengthM * distanceM);
   const minClearanceM = 0.6 * fresnelRadiusM;
+  const groundClearanceSafe = antennaHeightM >= minClearanceM;
 
-  // Approximate pyramidal horn -3 dB beamwidth: theta_3dB ≈ 65 * lambda / D (clamped to physical 180°)
+  // Two-ray ground reflection geometry (equal Tx/Rx antenna heights h above ground)
+  const groundGrazingAngleDeg = (Math.atan((2 * antennaHeightM) / distanceM) * 180) / Math.PI;
+  const reflectedPathM = Math.sqrt(distanceM * distanceM + 4 * antennaHeightM * antennaHeightM);
+  const groundPathDiffCm = (reflectedPathM - distanceM) * 100;
+
+  // Approximate pyramidal/ridged horn -3 dB beamwidth: theta_3dB ≈ 65 * lambda / D (clamped to physical 180°)
   const beamwidthDeg = Math.min(180, (65 * wavelengthM) / apertureM);
   const halfAngleRad = ((beamwidthDeg / 2) * Math.PI) / 180;
   const beamSpotDiameterM =
     beamwidthDeg >= 160
       ? distanceM
       : 2 * (distanceM / 2) * Math.tan(halfAngleRad);
+
+  // Ground reflection falls inside the horn's main -3 dB lobe when grazing angle <= half beamwidth
+  const groundReflectionInMainLobe = groundGrazingAngleDeg <= beamwidthDeg / 2;
 
   // Cloud width should cover at least the 1st Fresnel diameter (or 80% of beam spot) to avoid edge diffraction bypass
   const safeCloudWidthM = Math.max(2 * fresnelRadiusM, beamSpotDiameterM * 0.8);
@@ -255,21 +366,24 @@ export function calculateGraphiteBench(inputs: GraphiteBenchInputs): GraphiteBen
   const maxAllowedFsplDb =
     eirpDbm + rxGainDbi - singleMismatchLossDb - rxCableLossDb - targetMinBaselineDbm;
   const rawMaxDistM = (wavelengthM / (4 * Math.PI)) * Math.pow(10, maxAllowedFsplDb / 20);
-  const recommendedMinDistM = Math.max(0.3, farFieldM);
-  const recommendedMaxDistM = Math.max(recommendedMinDistM, Math.min(100, rawMaxDistM));
-  // Sweet spot: comfortably beyond far-field (1.5× R_ff) but well within dynamic range
+  const recommendedMinDistM = Math.max(0.5, farFieldM);
+  const recommendedMaxDistM = Math.max(recommendedMinDistM, Math.min(500, rawMaxDistM));
+  // Sweet spot: comfortably beyond far-field (1.25× R_ff) but well within dynamic range
   const recommendedSweetSpotM = Math.min(
     recommendedMaxDistM,
-    Math.max(recommendedMinDistM * 1.4, cloudThicknessM + 0.8)
+    Math.max(recommendedMinDistM * 1.25, cloudThicknessM + 2.0)
   );
 
   // Expanded uncertainty (k=2) for relative attenuation ΔS21 = P0 - P1
-  // Includes detector linearity (~0.15 dB for power meter, ~0.25 dB for receiver),
-  // generator short-term drift (~0.08 dB), mismatch (u = M/sqrt(2)), and multipath (~0.3 dB)
   const uLinearity = detectorType === 'power_meter' ? 0.15 : 0.25;
   const uGenDrift = 0.08;
   const uMismatch = mismatchUncertaintyDb / Math.SQRT2;
-  const uMultipath = diffractionSafe && isFarField ? 0.2 : 0.65;
+  const uMultipath =
+    diffractionSafe && isFarField && groundClearanceSafe && !groundReflectionInMainLobe
+      ? 0.2
+      : groundClearanceSafe && isFarField
+        ? 0.45
+        : 0.75;
   const uCombined = Math.sqrt(
     uLinearity * uLinearity +
       uGenDrift * uGenDrift +
@@ -278,7 +392,6 @@ export function calculateGraphiteBench(inputs: GraphiteBenchInputs): GraphiteBen
   );
   const estimatedUncertaintyDb = 2 * uCombined;
 
-  // Keep reference to FREE_SPACE_IMPEDANCE if needed for E-field at cloud
   void FREE_SPACE_IMPEDANCE;
 
   return {
@@ -288,6 +401,11 @@ export function calculateGraphiteBench(inputs: GraphiteBenchInputs): GraphiteBen
     isFarField,
     fresnelRadiusM,
     minClearanceM,
+    antennaHeightM,
+    groundClearanceSafe,
+    groundGrazingAngleDeg,
+    groundPathDiffCm,
+    groundReflectionInMainLobe,
     beamwidthDeg,
     beamSpotDiameterM,
     diffractionSafe,
