@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Moon, Sun } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Check, ChevronDown, Moon, PenTool, Sun } from 'lucide-react';
 import {
   INITIAL_DEMO_JOURNAL,
   JournalEntry,
@@ -17,6 +17,34 @@ import { OfflineIndicator } from './components/OfflineIndicator';
 const STORAGE_JOURNAL_KEY = 'metrolog_journal_v2';
 const STORAGE_THEME_KEY = 'metrolog_theme_v2';
 
+type AppTheme = 'light' | 'dark' | 'notebook';
+
+const THEME_OPTIONS: Array<{
+  key: AppTheme;
+  label: string;
+  shortLabel: string;
+  description: string;
+}> = [
+  {
+    key: 'light',
+    label: 'Светлая',
+    shortLabel: 'Светлая',
+    description: 'Чистый инженерный стиль',
+  },
+  {
+    key: 'dark',
+    label: 'Тёмная',
+    shortLabel: 'Тёмная',
+    description: 'Комфортная работа ночью',
+  },
+  {
+    key: 'notebook',
+    label: 'Тетрадь в клетку',
+    shortLabel: 'Тетрадь',
+    description: 'Рукописный стиль чернилами',
+  },
+];
+
 const NAV_ITEMS: Array<{ key: ModuleKey; label: string; mobileLabel: string }> = [
   { key: 'power', label: 'Мощность', mobileLabel: 'Мощность' },
   { key: 'antenna', label: 'Антенны и ВЧ', mobileLabel: 'Антенны' },
@@ -27,13 +55,19 @@ const NAV_ITEMS: Array<{ key: ModuleKey; label: string; mobileLabel: string }> =
 
 export const App: React.FC = () => {
   const [activeModule, setActiveModule] = useState<ModuleKey>('power');
-  const [darkMode, setDarkMode] = useState<boolean>(() => {
+  const [theme, setTheme] = useState<AppTheme>(() => {
     try {
-      return localStorage.getItem(STORAGE_THEME_KEY) === 'dark';
+      const saved = localStorage.getItem(STORAGE_THEME_KEY);
+      if (saved === 'dark' || saved === 'notebook' || saved === 'light') {
+        return saved;
+      }
     } catch {
-      return false;
+      // Fallback to light theme
     }
+    return 'light';
   });
+  const [themeMenuOpen, setThemeMenuOpen] = useState(false);
+  const themeMenuRef = useRef<HTMLDivElement | null>(null);
 
   const [journalEntries, setJournalEntries] = useState<JournalEntry[]>(() => {
     try {
@@ -50,17 +84,42 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     const root = document.documentElement;
-    if (darkMode) {
-      root.classList.add('dark');
-    } else {
-      root.classList.remove('dark');
+    root.classList.toggle('dark', theme === 'dark');
+    root.classList.toggle('notebook', theme === 'notebook');
+
+    const themeColorMeta = document.querySelector('meta[name="theme-color"]');
+    if (themeColorMeta) {
+      const color =
+        theme === 'dark' ? '#0D1628' : theme === 'notebook' ? '#FAF6EC' : '#F8FAFC';
+      themeColorMeta.setAttribute('content', color);
     }
+
     try {
-      localStorage.setItem(STORAGE_THEME_KEY, darkMode ? 'dark' : 'light');
+      localStorage.setItem(STORAGE_THEME_KEY, theme);
     } catch {
       // Ignore storage quota errors
     }
-  }, [darkMode]);
+  }, [theme]);
+
+  useEffect(() => {
+    if (!themeMenuOpen) return;
+    const handleClickOutside = (event: MouseEvent) => {
+      if (themeMenuRef.current && !themeMenuRef.current.contains(event.target as Node)) {
+        setThemeMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setThemeMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [themeMenuOpen]);
 
   useEffect(() => {
     try {
@@ -87,16 +146,37 @@ export const App: React.FC = () => {
     setJournalEntries([]);
   };
 
+  const activeThemeOption =
+    THEME_OPTIONS.find((opt) => opt.key === theme) ?? THEME_OPTIONS[0];
+
+  const renderThemeIcon = (themeKey: AppTheme, className = 'w-3.5 h-3.5') => {
+    if (themeKey === 'dark') {
+      return <Moon className={`${className} text-sky-400`} aria-hidden="true" />;
+    }
+    if (themeKey === 'notebook') {
+      return <PenTool className={`${className} text-[#1842A0]`} aria-hidden="true" />;
+    }
+    return <Sun className={`${className} text-amber-500`} aria-hidden="true" />;
+  };
+
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-[#0B0F17] text-slate-900 dark:text-slate-100 transition-colors duration-150">
+    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-[#0B0F17] notebook:bg-transparent text-slate-900 dark:text-slate-100 notebook:text-[#182B52] transition-colors duration-150 relative">
+      {/* Classic notebook crimson vertical margin line on tablet/desktop */}
+      {theme === 'notebook' && (
+        <div
+          aria-hidden="true"
+          className="hidden md:block fixed inset-y-0 left-[max(14px,calc(50%-668px))] w-[1.5px] bg-[#D94F5C]/40 pointer-events-none z-20"
+        />
+      )}
+
       {/* Strictly 3-Zone Top Bar Contract */}
       <header className="sticky top-0 z-30 h-16 bg-white/95 dark:bg-[#0B0F17]/95 backdrop-blur-xs border-b border-slate-200 dark:border-slate-800">
-        <div className="max-w-7xl mx-auto h-full px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-8">
+        <div className="max-w-7xl mx-auto h-full px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4 sm:gap-8">
           {/* Zone 1: Brand mark + display wordmark */}
           <button
             type="button"
             onClick={() => setActiveModule('power')}
-            className="inline-flex items-center gap-2.5 font-display text-lg font-bold tracking-tight text-slate-900 dark:text-slate-50 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-600"
+            className="inline-flex items-center gap-2.5 font-display text-lg notebook:text-2xl font-bold notebook:font-normal tracking-tight text-slate-900 dark:text-slate-50 notebook:text-[#14367A] whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-600"
           >
             <BrandLogo className="w-9 h-9 shrink-0" />
             <span>Метролог Про</span>
@@ -117,7 +197,7 @@ export const App: React.FC = () => {
                   aria-current={isActive ? 'page' : undefined}
                   className={`relative py-5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     isActive
-                      ? 'text-blue-700 dark:text-sky-400'
+                      ? 'text-blue-700 dark:text-sky-400 notebook:text-[#1842A0] notebook:font-bold'
                       : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
                   }`}
                 >
@@ -125,7 +205,7 @@ export const App: React.FC = () => {
                   {isActive && (
                     <span
                       aria-hidden="true"
-                      className="absolute left-0 right-0 bottom-0 h-0.5 bg-blue-700 dark:bg-sky-400"
+                      className="absolute left-0 right-0 bottom-0 h-0.5 notebook:h-[3px] notebook:rounded-full bg-blue-700 dark:bg-sky-400 notebook:bg-[#1842A0]"
                     />
                   )}
                 </button>
@@ -133,26 +213,71 @@ export const App: React.FC = () => {
             })}
           </nav>
 
-          {/* Zone 3: 1 primary action button */}
-          <div className="flex items-center shrink-0">
+          {/* Zone 3: 1 clean theme selector control */}
+          <div className="relative flex items-center shrink-0" ref={themeMenuRef}>
             <button
               type="button"
-              onClick={() => setDarkMode((prev) => !prev)}
-              aria-label={darkMode ? 'Переключить на светлую тему' : 'Переключить на тёмную тему'}
-              className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:border-blue-500 dark:hover:border-sky-400 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              onClick={() => setThemeMenuOpen((prev) => !prev)}
+              aria-haspopup="menu"
+              aria-expanded={themeMenuOpen}
+              aria-label={`Тема оформления: ${activeThemeOption.label}`}
+              className="inline-flex items-center gap-2 px-3 py-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 notebook:border-[#1C3F8E]/35 bg-white dark:bg-slate-900 notebook:bg-[#FFFDF6]/90 text-slate-700 dark:text-slate-200 notebook:text-[#182B52] hover:border-blue-500 dark:hover:border-sky-400 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              {darkMode ? (
-                <>
-                  <Sun className="w-3.5 h-3.5 text-amber-400" aria-hidden="true" />
-                  <span>Светлая тема</span>
-                </>
-              ) : (
-                <>
-                  <Moon className="w-3.5 h-3.5 text-slate-600" aria-hidden="true" />
-                  <span>Тёмная тема</span>
-                </>
-              )}
+              {renderThemeIcon(theme)}
+              <span>{activeThemeOption.shortLabel}</span>
+              <ChevronDown
+                className={`w-3.5 h-3.5 text-slate-400 transition-transform ${
+                  themeMenuOpen ? 'rotate-180' : ''
+                }`}
+                aria-hidden="true"
+              />
             </button>
+
+            {themeMenuOpen && (
+              <div
+                role="menu"
+                aria-label="Выбор темы оформления"
+                className="absolute right-0 top-full mt-2 w-60 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-lg py-1.5 z-50"
+              >
+                {THEME_OPTIONS.map((option) => {
+                  const isSelected = theme === option.key;
+                  return (
+                    <button
+                      key={option.key}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={isSelected}
+                      onClick={() => {
+                        setTheme(option.key);
+                        setThemeMenuOpen(false);
+                      }}
+                      className={`w-full px-3.5 py-2.5 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer ${
+                        isSelected
+                          ? 'bg-blue-50/80 dark:bg-sky-500/15 notebook:bg-[#1842A0]/10 text-blue-800 dark:text-sky-300 notebook:text-[#1842A0]'
+                          : 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/70 notebook:hover:bg-[#1842A0]/5'
+                      }`}
+                    >
+                      <span className="flex items-start gap-2.5 min-w-0">
+                        <span className="mt-0.5 shrink-0">
+                          {renderThemeIcon(option.key, 'w-4 h-4')}
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block text-sm font-semibold leading-tight">
+                            {option.label}
+                          </span>
+                          <span className="block text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
+                            {option.description}
+                          </span>
+                        </span>
+                      </span>
+                      {isSelected && (
+                        <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
       </header>
@@ -171,7 +296,7 @@ export const App: React.FC = () => {
                 type="button"
                 onClick={() => setActiveModule(item.key)}
                 aria-current={isActive ? 'page' : undefined}
-                className={`px-1.5 py-2 text-[11px] font-medium rounded-md transition-colors text-center whitespace-nowrap cursor-pointer ${
+                className={`px-1 py-2 text-[11px] notebook:text-[15px] notebook:font-semibold font-medium rounded-md transition-colors text-center whitespace-nowrap cursor-pointer ${
                   isActive
                     ? 'bg-blue-700 dark:bg-sky-500 text-white dark:text-slate-950'
                     : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'

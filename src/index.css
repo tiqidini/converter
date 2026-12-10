@@ -1,10 +1,13 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
+@custom-variant notebook (&:where(.notebook, .notebook *));
 
 @theme {
   --font-display: "Manrope", system-ui, -apple-system, sans-serif;
   --font-sans: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-hand-display: "Marck Script", "Caveat", cursive;
+  --font-hand-body: "Caveat", cursive;
 }
 
 @layer base {
@@ -34,6 +37,234 @@
   input[type="number"] {
     -moz-appearance: textfield;
   }
+}
+
+/* ==========================================================================
+   «Тетрадь в клетку» — Handwritten Squared Engineering Notebook Theme
+   ========================================================================== */
+html.notebook {
+  --font-sans: var(--font-hand-body);
+  --font-display: var(--font-hand-display);
+  --font-mono: var(--font-hand-body);
+
+  /* Optical scale compensation for Caveat / Marck Script cursive x-height */
+  --text-xs: 1rem;
+  --text-xs--line-height: 1.3;
+  --text-sm: 1.15rem;
+  --text-sm--line-height: 1.32;
+  --text-base: 1.3rem;
+  --text-base--line-height: 1.35;
+  --text-lg: 1.45rem;
+  --text-lg--line-height: 1.3;
+  --text-xl: 1.65rem;
+  --text-xl--line-height: 1.28;
+  --text-2xl: 2.05rem;
+  --text-2xl--line-height: 1.2;
+  --text-3xl: 2.4rem;
+  --text-3xl--line-height: 1.16;
+  --text-4xl: 2.85rem;
+  --text-4xl--line-height: 1.12;
+}
+
+html.notebook body {
+  background-color: #faf6ec;
+  background-image:
+    linear-gradient(to right, rgba(88, 144, 206, 0.24) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(88, 144, 206, 0.24) 1px, transparent 1px),
+    linear-gradient(to right, rgba(58, 114, 182, 0.14) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(58, 114, 182, 0.14) 1px, transparent 1px);
+  background-size: 24px 24px, 24px 24px, 120px 120px, 120px 120px;
+  background-position: -1px -1px;
+  background-attachment: fixed;
+  color: #182b52;
+  font-family: var(--font-hand-body);
+}
+
+/* Cursive Russian calligraphy for primary headings (no faux bold on Marck Script) */
+.notebook h1,
+.notebook h2 {
+  font-family: var(--font-hand-display);
+  font-weight: 400;
+  line-height: 1.28;
+  padding-top: 0.12em;
+  letter-spacing: 0.015em;
+  color: #14367a;
+}
+
+.notebook h3 {
+  font-family: var(--font-hand-body);
+  font-weight: 700;
+  color: #16397e;
+}
+
+/* Keep tiny scale ticks (10px–11px) comfortably readable in handwritten script */
+.notebook .text-\[10px\],
+.notebook .text-\[11px\]:not(nav[aria-label="Мобильная навигация"] button) {
+  font-size: 0.92rem;
+  line-height: 1.25;
+}
+
+.notebook .font-mono {
+  font-family: var(--font-hand-body);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.015em;
+}
+
+/* Crisp handwritten subscripts & superscripts */
+.notebook sub,
+.notebook sup {
+  font-size: 0.72em;
+  font-weight: 600;
+}
+
+/* Sticky top bar styled as top notebook edge with subtle blue-ink double rule */
+.notebook header {
+  background-color: rgba(250, 246, 236, 0.93);
+  background-image:
+    linear-gradient(to right, rgba(88, 144, 206, 0.18) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(88, 144, 206, 0.18) 1px, transparent 1px);
+  background-size: 24px 24px;
+  border-bottom: 2px solid rgba(24, 66, 160, 0.24);
+  box-shadow: 0 2px 0 rgba(24, 66, 160, 0.06);
+}
+
+/* Main workspace cards: warm translucent paper letting graph squares peek through */
+.notebook main .bg-white,
+.notebook [role="menu"] {
+  background-color: rgba(255, 253, 246, 0.84);
+  border-color: rgba(28, 63, 142, 0.28);
+  border-radius: 14px 10px 15px 11px / 10px 14px 11px 15px;
+  box-shadow: 2px 3px 0 rgba(28, 63, 142, 0.08);
+}
+
+.notebook [role="menu"] {
+  background-color: rgba(255, 253, 246, 0.97);
+  box-shadow: 3px 5px 14px rgba(24, 43, 82, 0.14);
+}
+
+/* Inner callouts, formula cards, and diagram frames: dashed pen-sketch look */
+.notebook main .bg-slate-50,
+.notebook main .bg-slate-50\/70,
+.notebook main .bg-slate-50\/80,
+.notebook main .bg-blue-50\/80 {
+  background-color: rgba(246, 241, 224, 0.68);
+  border-color: rgba(28, 63, 142, 0.28);
+  border-style: dashed;
+}
+
+/* Segmented tabs & control trays */
+.notebook .bg-slate-100,
+.notebook .bg-slate-200\/70,
+.notebook .bg-slate-100\/80 {
+  background-color: rgba(28, 63, 142, 0.08);
+  border: 1px solid rgba(28, 63, 142, 0.18);
+}
+
+/* Mobile top navigation bar in notebook mode */
+.notebook nav[aria-label="Мобильная навигация"] {
+  background-color: rgba(250, 246, 236, 0.9);
+  border-bottom: 1.5px dashed rgba(28, 63, 142, 0.26);
+}
+
+/* Footer in notebook mode */
+.notebook footer {
+  border-top: 1.5px dashed rgba(28, 63, 142, 0.25);
+  background-color: rgba(250, 246, 236, 0.6);
+}
+
+/* Fountain-pen & ballpoint ink text hierarchy */
+.notebook .text-slate-900,
+.notebook .text-slate-800 {
+  color: #182b52;
+}
+
+.notebook .text-slate-700,
+.notebook .text-slate-600 {
+  color: #294170;
+}
+
+.notebook .text-slate-500,
+.notebook .text-slate-400 {
+  color: #4b618a;
+}
+
+.notebook .text-blue-800,
+.notebook .text-blue-700,
+.notebook .text-blue-600 {
+  color: #1842a0;
+}
+
+.notebook .text-emerald-700,
+.notebook .text-emerald-600 {
+  color: #146645;
+}
+
+.notebook .text-amber-700,
+.notebook .text-amber-600 {
+  color: #9a5206;
+}
+
+.notebook .text-rose-700,
+.notebook .text-rose-600,
+.notebook .text-red-600 {
+  color: #b42336;
+}
+
+/* Borders & table dividers in soft blue ink */
+.notebook .border-slate-200,
+.notebook .border-slate-200\/80,
+.notebook .border-slate-200\/70,
+.notebook .border-slate-300,
+.notebook .border-slate-100,
+.notebook .divide-slate-100 > * + *,
+.notebook .divide-slate-200 > * + * {
+  border-color: rgba(28, 63, 142, 0.24);
+}
+
+/* Inputs & selects look like crisp ruled pen boxes */
+.notebook input:not([type="range"]),
+.notebook select {
+  background-color: rgba(255, 254, 249, 0.92);
+  border-color: rgba(28, 63, 142, 0.36);
+  color: #143275;
+  font-family: var(--font-hand-body);
+  font-weight: 700;
+}
+
+.notebook input:not([type="range"]):focus,
+.notebook select:focus {
+  border-color: #1842a0;
+  box-shadow: 0 0 0 2px rgba(24, 66, 160, 0.14);
+}
+
+/* Range sliders in ballpoint ink blue */
+.notebook input[type="range"] {
+  accent-color: #1842a0;
+}
+
+/* Primary filled ink buttons: always guarantee high contrast warm-paper text */
+.notebook .bg-blue-700,
+.notebook .bg-blue-600 {
+  background-color: #1b4399;
+  color: #fffdf7;
+  border-color: #153478;
+}
+
+.notebook .bg-blue-700:hover,
+.notebook .bg-blue-600:hover {
+  background-color: #15367e;
+}
+
+/* Subtle ink underline & hover feel on buttons */
+.notebook button {
+  font-family: var(--font-hand-body);
+}
+
+/* SVG labels inside diagrams adopt handwritten typography cleanly */
+.notebook svg text {
+  font-family: var(--font-hand-body);
+  font-weight: 600;
 }
 
 @media (prefers-reduced-motion: reduce) {
