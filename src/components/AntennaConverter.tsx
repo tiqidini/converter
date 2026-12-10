@@ -11,6 +11,10 @@ import {
 } from '../utils/metrology';
 import { JournalEntry } from '../types/history';
 import { CopyableMetric } from './CopyableMetric';
+import {
+  EmcFieldStrengthDiagram,
+  VswrPowerAndWaveDiagram,
+} from './MetrologyDiagrams';
 
 interface AntennaConverterProps {
   onSaveEntry: (entry: Omit<JournalEntry, 'id' | 'timestamp'>) => void;
@@ -384,6 +388,14 @@ export const AntennaConverter: React.FC<AntennaConverterProps> = ({ onSaveEntry 
                     <span>{QUALITY_TEXT[vswrResult.qualityTier].label}</span>
                   </div>
                 </div>
+
+                {/* Forward vs Reflected Power Split & Standing Wave Envelope */}
+                <VswrPowerAndWaveDiagram
+                  vswr={vswrResult.vswr}
+                  gamma={vswrResult.gamma}
+                  transmittedPct={vswrResult.transmittedPowerPct}
+                  reflectedPct={vswrResult.reflectedPowerPct}
+                />
 
                 {/* SVG Return Loss vs VSWR Precision Curve */}
                 <div className="pb-5 border-b border-slate-200 dark:border-slate-800">
@@ -1001,6 +1013,12 @@ export const AntennaConverter: React.FC<AntennaConverterProps> = ({ onSaveEntry 
                     </div>
                   </div>
                 </div>
+
+                {/* EMC Electric Field Strength Scale */}
+                <EmcFieldStrengthDiagram
+                  fieldStrengthDbuvPerM={fieldResult.fieldStrengthDbuvPerM}
+                  fieldStrengthVPerM={fieldResult.fieldStrengthVPerM}
+                />
 
                 <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
                   <CopyableMetric

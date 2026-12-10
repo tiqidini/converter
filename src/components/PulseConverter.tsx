@@ -9,6 +9,7 @@ import {
 } from '../utils/metrology';
 import { JournalEntry } from '../types/history';
 import { CopyableMetric } from './CopyableMetric';
+import { PulsePowerGapDiagram } from './MetrologyDiagrams';
 
 interface PulseConverterProps {
   onSaveEntry: (entry: Omit<JournalEntry, 'id' | 'timestamp'>) => void;
@@ -664,6 +665,16 @@ export const PulseConverter: React.FC<PulseConverterProps> = ({ onSaveEntry }) =
                   </svg>
                 </div>
               </div>
+
+              {/* Peak vs Average Power Gap & Duty Ratio Diagram */}
+              <PulsePowerGapDiagram
+                peakPowerDbm={pulseResult.peakPowerDbm}
+                avgPowerDbm={pulseResult.avgPowerDbm}
+                dutyCyclePct={pulseResult.dutyCyclePct}
+                dutyCycleDb={pulseResult.dutyCycleDb}
+                peakPowerW={pulseResult.peakPowerW}
+                avgPowerW={pulseResult.avgPowerW}
+              />
 
               {/* Detailed Pulse Metrology Readouts */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6">

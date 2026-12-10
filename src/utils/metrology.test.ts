@@ -10,6 +10,12 @@ import {
   calculateAntennaField,
   calculatePulseMetrics,
 } from './metrology';
+import {
+  classifyRfPowerLevel,
+  calculateRssVarianceShares,
+  sampleStandingWaveEnvelope,
+  classifyEmcFieldLevel,
+} from './visualizations';
 
 function assertApprox(actual: number, expected: number, tolerance = 1e-3) {
   assert.ok(
@@ -148,3 +154,37 @@ test('RF modulated pulse halves envelope power relative to video pulse', () => {
   assertApprox(rf.peakPowerW, 1, 1e-6);
   assertApprox(rf.avgPowerW, 0.1, 1e-6);
 });
+
+test('RF power level classifier picks nearest benchmark and delta accurately', () => {
+  const ref = classifyRfPowerLevel(2);
+  assert.equal(ref.nearestBenchmark.dbm, 0);
+  assertApprox(ref.deltaFromNearestDb, 2, 1e-6);
+
+  const high = classifyRfPowerLevel(45);
+  assert.equal(high.nearestBenchmark.dbm, 43);
+  assert.equal(high.tone, 'rose');
+});
+
+test('RSS variance shares sum to 100% proportionally to squares', () => {
+  const shares = calculateRssVarianceShares([
+    { id: 'u1', label: 'u1', valuePct: 3 },
+    { id: 'u2', label: 'u2', valuePct: 4 },
+  ]);
+  assertApprox(shares[0].varianceSharePct, 36, 1e-6);
+  assertApprox(shares[1].varianceSharePct, 64, 1e-6);
+});
+
+test('Standing wave envelope preserves Vmax/Vmin = VSWR', () => {
+  // Gamma = 0.2 -> VSWR = 1.5 -> Vmin/Vmax = 1 / 1.5 = 0.6667
+  const pts = sampleStandingWaveEnvelope(0.2, 80);
+  const maxV = Math.max(...pts.map((p) => p.voltageNorm));
+  const minV = Math.min(...pts.map((p) => p.voltageNorm));
+  assertApprox(maxV, 1, 1e-4);
+  assertApprox(maxV / minV, 1.5, 1e-3);
+});
+
+test('EMC field classifier distinguishes CISPR B and high immunity levels', () => {
+  assert.equal(classifyEmcFieldLevel(35).tone, 'emerald');
+  assert.equal(classifyEmcFieldLevel(135).tone, 'rose');
+});
+

@@ -13,6 +13,11 @@ import {
 } from '../utils/metrology';
 import { JournalEntry } from '../types/history';
 import { CopyableMetric } from './CopyableMetric';
+import {
+  ErrorAsymmetryDiagram,
+  RfLevelVisualizer,
+  RssVarianceChart,
+} from './MetrologyDiagrams';
 
 interface PowerConverterProps {
   onSaveEntry: (entry: Omit<JournalEntry, 'id' | 'timestamp'>) => void;
@@ -112,9 +117,6 @@ export const PowerConverter: React.FC<PowerConverterProps> = ({ onSaveEntry }) =
     window.setTimeout(() => setJustSaved(false), 1800);
   };
 
-  // Scale marker position for -120 dBm .. +60 dBm
-  const clampedDbm = result ? Math.max(-120, Math.min(60, result.dbm)) : 0;
-  const markerPct = ((clampedDbm + 120) / 180) * 100;
   const autoWatts = result ? formatMetricWithPrefix(result.watts, 'Вт') : null;
   const autoVolts = result ? formatMetricWithPrefix(result.v_rms, 'В') : null;
 
@@ -385,75 +387,18 @@ export const PowerConverter: React.FC<PowerConverterProps> = ({ onSaveEntry }) =
                   </div>
                 </div>
 
-                {/* Logarithmic RF Spectrum Scale SVG */}
-                <div className="pb-6 border-b border-slate-200 dark:border-slate-800">
-                  <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-2">
-                    <span>Логарифмическая шкала уровней ВЧ</span>
-                    <span className="font-mono tabular-nums">
-                      Диапазон −120 … +60 дБм
-                    </span>
-                  </div>
-                  <div className="relative pt-1">
-                    <svg
-                      viewBox="0 0 800 52"
-                      preserveAspectRatio="xMidYMid meet"
-                      className="w-full h-auto block"
-                      role="img"
-                      aria-label={`Шкала мощности: текущее значение ${formatSignedDb(result.dbm)} дБм`}
-                    >
-                      {/* Scale track */}
-                      <rect
-                        x="12"
-                        y="16"
-                        width="776"
-                        height="6"
-                        rx="3"
-                        className="fill-slate-100 dark:fill-slate-800"
-                      />
-                      {/* Filled bar up to current dBm */}
-                      <rect
-                        x="12"
-                        y="16"
-                        width={Math.max(4, (markerPct / 100) * 776)}
-                        height="6"
-                        rx="3"
-                        className="fill-blue-600/80 dark:fill-sky-400/80"
-                      />
-                      {/* Ticks every 30 dB */}
-                      {[-120, -90, -60, -30, 0, 30, 60].map((tick) => {
-                        const x = 12 + ((tick + 120) / 180) * 776;
-                        return (
-                          <g key={tick}>
-                            <line
-                              x1={x}
-                              y1="12"
-                              x2={x}
-                              y2="26"
-                              className="stroke-slate-300 dark:stroke-slate-600"
-                              strokeWidth="1"
-                            />
-                            <text
-                              x={x}
-                              y="44"
-                              textAnchor={tick === -120 ? 'start' : tick === 60 ? 'end' : 'middle'}
-                              className="fill-slate-500 dark:fill-slate-400 text-[11px] font-mono"
-                            >
-                              {tick > 0 ? `+${tick}` : tick} дБм
-                            </text>
-                          </g>
-                        );
-                      })}
-                      {/* Active pointer */}
-                      <circle
-                        cx={12 + (markerPct / 100) * 776}
-                        cy="19"
-                        r="6"
-                        className="fill-blue-700 dark:fill-sky-400 stroke-white dark:stroke-slate-900"
-                        strokeWidth="2.5"
-                      />
-                    </svg>
-                  </div>
-                </div>
+                {/* Interactive RF Level Benchmarks & Sine-Wave Voltage Geometry */}
+                <RfLevelVisualizer
+                  dbm={result.dbm}
+                  vRms={result.v_rms}
+                  vPeak={result.v_peak}
+                  vPp={result.v_pp}
+                  impedanceOhm={impedanceOhm}
+                  onSelectDbm={(selectedDbm) => {
+                    setUnit('dbm');
+                    setInputStr(String(selectedDbm));
+                  }}
+                />
 
                 {/* Two-column detailed conversion tables */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">
@@ -661,6 +606,13 @@ export const PowerConverter: React.FC<PowerConverterProps> = ({ onSaveEntry }) =
               </div>
             </div>
 
+            {errorDirection === 'db_to_pct' && dbToPct && (
+              <ErrorAsymmetryDiagram
+                upperPct={dbToPct.upperPercent}
+                lowerPct={dbToPct.lowerPercent}
+              />
+            )}
+
             <div className="pt-3 border-t border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800/80">
               {errorDirection === 'db_to_pct' && dbToPct ? (
                 <>
@@ -786,6 +738,14 @@ export const PowerConverter: React.FC<PowerConverterProps> = ({ onSaveEntry }) =
                 />
               </div>
             </div>
+
+            {rssResult && (
+              <RssVarianceChart
+                u1={parseFloat(uInstrument.replace(',', '.')) || 0}
+                u2={parseFloat(uStandard.replace(',', '.')) || 0}
+                u3={parseFloat(uMismatch.replace(',', '.')) || 0}
+              />
+            )}
 
             <div className="pt-3 border-t border-slate-100 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800/80">
               {rssResult ? (
