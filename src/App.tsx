@@ -98,7 +98,7 @@ export const App: React.FC = () => {
             onClick={() => setActiveModule('power')}
             className="inline-flex items-center gap-2.5 font-display text-lg font-bold tracking-tight text-slate-900 dark:text-slate-50 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-600"
           >
-            <BrandLogo className="w-8 h-8 shrink-0" />
+            <BrandLogo className="w-9 h-9 shrink-0" />
             <span>Метролог Про</span>
           </button>
 

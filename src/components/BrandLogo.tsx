@@ -1,52 +1,48 @@
-import React from 'react';
+import React, { useState } from 'react';
+import logoImg from '../assets/images/metrolog_pro_logo_1796899111049.jpg';
 
 interface BrandLogoProps {
   className?: string;
 }
 
-export const BrandLogo: React.FC<BrandLogoProps> = ({ className = 'w-8 h-8' }) => {
+export const BrandLogo: React.FC<BrandLogoProps> = ({ className = 'w-9 h-9' }) => {
+  const [hasError, setHasError] = useState(false);
+
+  if (hasError) {
+    return (
+      <svg
+        viewBox="0 0 64 64"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        className={className}
+        aria-hidden="true"
+      >
+        <circle cx="32" cy="32" r="30" className="fill-slate-900 stroke-slate-700" strokeWidth="1.5" />
+        <circle cx="32" cy="32" r="21" className="stroke-slate-400/40" strokeWidth="1.25" />
+        <line x1="10" y1="32" x2="54" y2="32" className="stroke-slate-400/35" strokeWidth="1" />
+        <line x1="32" y1="10" x2="32" y2="54" className="stroke-slate-400/35" strokeWidth="1" />
+        <path
+          d="M14 32C17 18 21 18 24 32C27 46 31 46 34 32C37 18 41 18 44 32C47 46 50 42 52 32"
+          className="stroke-sky-400"
+          strokeWidth="2.6"
+          strokeLinecap="round"
+        />
+        <circle cx="39" cy="21" r="2.8" className="fill-white stroke-sky-400" strokeWidth="1.2" />
+      </svg>
+    );
+  }
+
   return (
-    <svg
-      viewBox="0 0 64 64"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      className={className}
-      aria-hidden="true"
+    <span
+      className={`relative inline-flex shrink-0 items-center justify-center rounded-full overflow-hidden bg-[#0D1628] ring-1 ring-slate-900/15 dark:ring-white/15 shadow-sm ${className}`}
     >
-      <rect
-        x="2"
-        y="2"
-        width="60"
-        height="60"
-        rx="14"
-        className="fill-slate-900 dark:fill-slate-800 stroke-slate-800 dark:stroke-slate-700"
-        strokeWidth="1.5"
+      <img
+        src={logoImg}
+        alt="Метролог Про"
+        referrerPolicy="no-referrer"
+        onError={() => setHasError(true)}
+        className="w-full h-full object-cover scale-[1.02] select-none pointer-events-none"
       />
-      <circle
-        cx="32"
-        cy="32"
-        r="21"
-        className="stroke-slate-400/35"
-        strokeWidth="1.25"
-      />
-      <line x1="10" y1="32" x2="54" y2="32" className="stroke-slate-400/30" strokeWidth="1" />
-      <line x1="32" y1="10" x2="32" y2="54" className="stroke-slate-400/30" strokeWidth="1" />
-      <line x1="32" y1="9" x2="32" y2="13.5" className="stroke-slate-200/80" strokeWidth="1.5" strokeLinecap="round" />
-      <line x1="32" y1="50.5" x2="32" y2="55" className="stroke-slate-200/80" strokeWidth="1.5" strokeLinecap="round" />
-      <path
-        d="M11 32H17C19.5 32 20.5 20 23.5 20C26.5 20 27.5 44 30.5 44C33.5 44 35 16 38.5 16C41.8 16 42.5 37 45.2 37C47.2 37 48 32 50 32H53"
-        className="stroke-sky-400"
-        strokeWidth="2.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle
-        cx="38.5"
-        cy="16"
-        r="2.6"
-        className="fill-white stroke-blue-600"
-        strokeWidth="1.3"
-      />
-    </svg>
+    </span>
   );
 };
